@@ -633,6 +633,10 @@ class Controller:
                         except asyncio.TimeoutError:
                             pass
                 except (IPCError, OSError, asyncio.TimeoutError) as failure:
+                    # A recovery is a new timing interval, not a channel change
+                    # that began minutes ago. Include cleanup and retry delay.
+                    self.requested_at = time.monotonic()
+                    self.request_burst = False
                     with contextlib.suppress(IPCError, OSError):
                         await self.youtube.stop()
                     self.reason = failure.reason if isinstance(failure, IPCError) else "device_or_storage_unavailable"

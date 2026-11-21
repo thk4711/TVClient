@@ -12,8 +12,8 @@ RAM/USB limits, queue failure, monotonic freshness, cache hit/miss reader handov
 seek accumulation, timestamp gaps, obsolete generations, paused expiry, missing
 storage, recovery notices and safe-remove/forget contracts. Capture tests also
 cover input EOF/timeouts, muxer exit, terminal health preservation, private
-credential-free failure records, repeated runtime-failure retry exhaustion and
-backoff reset only after 120 seconds of fresh capture. Review Linux/native
+credential-free failure records, byte-bounded fragmented bursts, pipe-write
+versus queue-overflow causes, deferred retries, and direct-live stall recovery. Review Linux/native
 skips; fake storage readiness is not a test of an actual USB drive.
 `tests/test_timeshift_copier.py` checks linear eviction work at 1,426 and 4,096
 segments using filename-access counts rather than hardware-dependent deadlines.
@@ -79,6 +79,11 @@ healthy playback, independent recovery access and no competing controls/tests.
 - The backpressure fault exercise freezes only the identified FFmpeg child and
   verifies direct-live recovery; it must resume that exact process in cleanup.
   Its ownership check supports both legacy and start-tick-verified forked captures.
+  It then observes direct playback for 35 seconds (up to 120 with
+  `--observe-seconds`), crossing the old automatic-retry deadline and asserting
+  deferred retry, unchanged controller/channel, advancing playback and no
+  spontaneous prebuffer reload. This test interrupts HDMI; do not overlap it
+  with switching checks or physical controls.
 
 Confirm original runtime marker contents/modes, channel and volume after cleanup.
 A SIGKILL or power loss bypasses ordinary finally cleanup; arrange supervised recovery.

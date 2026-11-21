@@ -83,6 +83,7 @@ class Timeshift:
         self.ready_identity = None
         self.retry_after = None
         self.retry_delay = 30
+        self.retry_deferred = False
         self.resume_position = None
         self.healthy_since = None
         self.upstream = None
@@ -91,6 +92,7 @@ class Timeshift:
     def capture_failed(self, config):
         self.healthy_since = None
         if config:
+            self.retry_deferred = True
             self.failed_uuid = config["uuid"]
             self.retry_after = time.monotonic() + self.retry_delay if self.retry_delay < 180 else None
             self.retry_delay = min(180, self.retry_delay * 2)
@@ -137,6 +139,7 @@ class Timeshift:
             self.failed_uuid = None
             self.retry_after = None
             self.retry_delay = 30
+            self.retry_deferred = False
         self.upstream = upstream
         self.healthy_since = None
         self.raw_failure_since = None
@@ -144,7 +147,7 @@ class Timeshift:
         if not config:
             return upstream
         if (self.failed_uuid == config["uuid"] and (
-                self.retry_after is not None and time.monotonic() < self.retry_after
+                self.retry_deferred or self.retry_after is not None and time.monotonic() < self.retry_after
                 or self.retry_after is None and self.retry_delay == 180)):
             # Recover direct playback first; do not immediately reopen the
             # prebuffer path that just starved or lost its capture input.
@@ -186,6 +189,7 @@ class Timeshift:
             "ram_prebuffer_seconds": round(ram[-1]["end"] - ram[0]["start"], 1) if ram else 0,
             "behind_live_seconds": round(delay, 1),
             "available_seconds": round(sum(b - a for a, b in self.ranges), 1) if self.active else 0,
+            "retry_deferred": bool(self.retry_deferred and not self.buffer),
             "timeline_seconds": round(self.ranges[-1][1] - self.ranges[0][0], 1) if self.ranges and self.active else 0,
             "bytes": self.bytes if self.active else 0, "notice": self.notice, "warning": self.warning,
             "position_expires_seconds": self.expiry_seconds, "rolling": bool(self.active and self.buffer)}
@@ -194,20 +198,23 @@ class Timeshift:
         if not self.buffer:
             current = storage()
             identity = (current["boot_id"], current["uuid"], current["device"]) if current else None
-            if identity and (identity != self.ready_identity or (self.retry_after is not None
+            if identity and (identity != self.ready_identity or (not self.retry_deferred and self.retry_after is not None
                     and time.monotonic() >= self.retry_after)):
                 if identity != self.ready_identity:
                     self.failed_uuid = None
                     self.retry_after = None
                     self.retry_delay = 30
+                    self.retry_deferred = False
                 self.ready_identity = identity
-                self.notice = "USB storage available – enabling time shift"
+                self.notice = ("USB storage available – enabling time shift" if self.retry_after is None else
+                               "Preparing time shift – press Pause again when TV resumes")
                 return "ready"
             if not identity:
                 self.ready_identity = None
                 self.failed_uuid = None
                 self.retry_after = None
                 self.retry_delay = 30
+                self.retry_deferred = False
             return None
         current = storage()
         try:
@@ -250,6 +257,7 @@ class Timeshift:
                 self.failed_uuid = None
                 self.retry_after = None
                 self.retry_delay = 30
+                self.retry_deferred = False
         else:
             self.healthy_since = None
         if self.active and (not current or self.buffer.disk_error
@@ -391,6 +399,7 @@ class Timeshift:
                 self.failed_uuid = None
                 self.retry_delay = 30
                 self.retry_after = time.monotonic()
+                self.retry_deferred = False
                 return "Preparing time shift – press Pause again when TV resumes"
             return "Time shift unavailable – connect and configure USB storage"
         if not self.active and action not in ("pause", "live"):

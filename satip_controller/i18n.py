@@ -11,6 +11,7 @@ GERMAN = {
     "Time-shift capture input blocked – returning to live TV": "Zeitspeicher-Eingang blockiert – zurück zu Live-TV",
     "Preparing time shift – press Pause again when TV resumes": "Zeitspeicher wird vorbereitet – nach TV-Start erneut Pause drücken",
     "USB storage available – enabling time shift": "USB-Speicher verfügbar – Zeitspeicher wird aktiviert",
+    "Live TV prebuffer stalled – returning to direct live TV": "Live-TV-Vorpuffer stockt – zurück zu direktem Live-TV",
     "Live programme information": "Live-Programminformationen",
     "Play/Pause: pause or resume · Menu/Back: return to live": "Play/Pause: pausieren oder fortsetzen · Menu/Zurück: zu Live-TV",
     "Paused position will expire soon – resume or return to live": "Pausierte Position läuft bald ab – fortsetzen oder zu Live-TV",

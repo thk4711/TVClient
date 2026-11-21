@@ -126,14 +126,14 @@ existing time-shift pause is not released by periodic audio checks. This avoids
 discarding early audio packets through late track enablement on the live relay.
 
 Live passthrough and FFmpeg prebuffer input are separate: the upstream pump
-never waits on FFmpeg's stdin. A bounded queue (64 chunks, each at most 188 × 256
-bytes from the pump, approximately 3 MiB) feeds the muxer on a daemon thread.
-Overflow fails capture rather than dropping bytes; teardown terminates FFmpeg,
-which releases a blocked pipe writer. Capture/relay failure marks a retry
-cooldown so the recovery load uses direct live playback before attempting the
-prebuffer again (30/60/120-second backoff, then no further automatic retries).
-Runtime failures retain that backoff until capture has remained fresh for
-120 seconds; merely starting a process does not reset it. A terminal RAM index
+never waits on FFmpeg's stdin. A 6 MiB byte-bounded queue feeds the muxer on
+a daemon thread, coalescing short reads into blocks up to 64 KiB. The live-reader
+queue independently uses the same byte limit/coalescing policy; network read
+fragmentation cannot exhaust a fixed chunk-count limit. Capture overflow fails
+explicitly rather than dropping bytes; teardown terminates FFmpeg, which releases
+a blocked pipe writer. Capture failure or a live-relay playback stall selects
+direct TV. Optional prebuffer retries are deferred until Pause, channel change
+or storage reconnection, rather than interrupting stable live TV on a timer. A terminal RAM index
 and `/run/satip-player/last-capture-failure.json` retain sanitized cause and health
 counters, so an input outage is not reported as a USB-capacity problem.
 The existing bounded playback recovery remains enabled. RAM-only health snapshots and stall diagnostics distinguish

@@ -88,7 +88,21 @@ async def exercise(args):
                         if later > position and any(t.get("selected") and normal_german(t) for t in tracks):
                             break
                 await asyncio.sleep(.25)
-        print(json.dumps({"direct_playback_recovered_seconds": round(time.monotonic() - started, 3),
+        recovered = time.monotonic()
+        # Cross the former 30-second automatic retry deadline. Recovered live
+        # TV must not reload merely to retry the optional prebuffer.
+        until = recovered + args.observe_seconds
+        position = await ipc.get("time-pos")
+        while time.monotonic() < until:
+            status = read_json(status_file)
+            assert status.get("owner_pid") == initial["owner_pid"]
+            assert status.get("playing") == channel.uuid and not status.get("error")
+            assert status.get("timeshift", {}).get("retry_deferred") is True
+            assert await ipc.get("path") == url(channel), "Unexpected automatic prebuffer retry"
+            await asyncio.sleep(.25)
+        assert await ipc.get("time-pos") > position
+        print(json.dumps({"direct_playback_recovered_seconds": round(recovered - started, 3),
+            "direct_playback_stable_seconds": args.observe_seconds,
             "controller_unchanged": True, "german_audio_selected": True,
             "max_capture_queue_chunks": max((s["capture_queue_chunks"] or 0 for s in observations), default=0),
             "physical_picture_audio_verified": False}), flush=True)
@@ -105,4 +119,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", default="/etc/satip-player/config.json")
     parser.add_argument("--confirm-interrupt", action="store_true")
+    parser.add_argument("--observe-seconds", type=int, choices=range(35, 121), default=35)
     asyncio.run(exercise(parser.parse_args()))

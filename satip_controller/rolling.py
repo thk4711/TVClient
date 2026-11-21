@@ -13,7 +13,6 @@ import os
 from pathlib import Path
 import re
 import resource
-import queue
 import threading
 import socket
 from collections import deque
@@ -35,7 +34,7 @@ RAM_SECONDS = 20
 RAM_RESERVE = 64 * 1024**2
 RAM_SEGMENTS = 32
 RAW_BYTES = 6 * 1024**2
-RAW_QUEUE = 64
+FEED_BLOCK = 64 * 1024
 RAW_SECONDS = 2
 PTS_WRAP = 2**33 / 90000
 NAME = re.compile(r"segment-[0-9]{9}\.ts")
@@ -158,11 +157,56 @@ def first_video_pts(path, near):
     raise OSError("No video timestamp in the first RAM segment")
 
 
+class LiveQueue:
+    """Single-loop byte-bounded queue; coalesce fragmented network reads."""
+    def __init__(self):
+        self.items = deque()
+        self.bytes = 0
+        self.available = asyncio.Event()
+
+    def full(self, size=1):
+        return self.bytes + size > RAW_BYTES
+
+    def qsize(self):
+        return len(self.items)
+
+    def put_nowait(self, data):
+        if data is not None:
+            if self.full(len(data)):
+                raise asyncio.QueueFull
+            self.bytes += len(data)
+            if self.items and self.items[-1] is not None and len(self.items[-1]) + len(data) <= FEED_BLOCK:
+                self.items[-1].extend(data)
+            else:
+                self.items.append(bytearray(data))
+        else:
+            self.items.append(None)
+        self.available.set()
+
+    def get_nowait(self):
+        if not self.items:
+            raise asyncio.QueueEmpty
+        data = self.items.popleft()
+        if data is not None:
+            self.bytes -= len(data)
+        if not self.items:
+            self.available.clear()
+        return data
+
+    async def get(self):
+        await self.available.wait()
+        return self.get_nowait()
+
+
 class CaptureFeed:
     """Bounded best-effort muxer input; a blocked pipe never blocks live TV."""
     def __init__(self, source):
         self.source = source
-        self.pending = queue.Queue(maxsize=RAW_QUEUE)
+        self.pending = deque()
+        self.condition = threading.Condition()
+        self.queued_bytes = 0
+        self.peak_bytes = 0
+        self.failure = {}
         self.failed = threading.Event()
         self.closed = threading.Event()
         self.last_write = time.monotonic()
@@ -170,25 +214,37 @@ class CaptureFeed:
     def offer(self, data):
         if self.failed.is_set() or self.closed.is_set():
             return False
-        try:
-            self.pending.put_nowait(data)
+        with self.condition:
+            if self.queued_bytes + len(data) > RAW_BYTES:
+                # Bound bytes, not read1() calls: tiny network reads must not
+                # exhaust a nominally large queue during ordinary bursts.
+                self.failure = {"feed_reason": "queue_overflow"}
+                self.failed.set()
+                return False
+            if self.pending and len(self.pending[-1]) + len(data) <= FEED_BLOCK:
+                self.pending[-1].extend(data)
+            else:
+                self.pending.append(bytearray(data))
+            self.queued_bytes += len(data)
+            self.peak_bytes = max(self.peak_bytes, self.queued_bytes)
+            self.condition.notify()
             return True
-        except queue.Full:
-            # Never discard TS bytes and continue a corrupted recording.
-            self.failed.set()
-            return False
 
     def run(self):
         try:
             while not self.closed.is_set():
-                try:
-                    data = self.pending.get(timeout=.25)
-                except queue.Empty:
-                    continue
+                with self.condition:
+                    if not self.pending:
+                        self.condition.wait(.25)
+                        continue
+                    data = self.pending.popleft()
+                    self.queued_bytes -= len(data)
                 self.source.write(data)
                 self.source.flush()
                 self.last_write = time.monotonic()
-        except (OSError, ValueError):
+        except (OSError, ValueError) as exc:
+            self.failure = {"feed_reason": "pipe_write", "feed_exception": type(exc).__name__,
+                            "feed_errno": exc.errno if isinstance(exc, OSError) else None}
             self.failed.set()
         finally:
             with contextlib.suppress(OSError, ValueError):
@@ -295,7 +351,8 @@ def capture(directory, index, parent_fd, raw_fd, upstream, header, released_fd=N
         now = time.monotonic()
         return {"upstream_bytes": upstream_bytes, "upstream_age": round(now - upstream_at, 3),
                 "capture_write_age": round(now - feed.last_write, 3),
-                "capture_queue_chunks": feed.pending.qsize()}
+                "capture_queue_chunks": len(feed.pending),
+                "capture_queue_bytes": feed.queued_bytes, "capture_queue_peak_bytes": feed.peak_bytes}
     try:
         while running:
             if select.select([parent_fd], [], [], .25)[0] and not os.read(parent_fd, 1):
@@ -343,12 +400,12 @@ def capture(directory, index, parent_fd, raw_fd, upstream, header, released_fd=N
             if input_failure:
                 reason = input_failure["reason"]
                 raise OSError("Upstream interrupted")
-            if feed.failed.is_set():
-                reason = "capture_blocked"
-                raise OSError("Capture input blocked")
             if process.poll() is not None:
                 reason = "muxer_exit"
                 raise OSError("Muxer exited")
+            if feed.failed.is_set():
+                reason = "capture_blocked"
+                raise OSError("Capture input blocked")
             if now - last_segment > 15:
                 reason = "upstream_stalled" if now - upstream_at > 10 else "segment_stalled"
                 raise OSError("Capture stopped")
@@ -366,7 +423,7 @@ def capture(directory, index, parent_fd, raw_fd, upstream, header, released_fd=N
                    "errno": input_failure.get("errno", exc.errno if isinstance(exc, OSError) else None),
                    "muxer_returncode": process.poll(), "segments": len(items),
                    "segment_age": round(time.monotonic() - last_segment, 3),
-                   "health": health()}
+                   "health": health(), **feed.failure}
         # Never retain exception text, stream URLs, credentials or FFmpeg stderr.
         atomic_json(index.parent / "last-capture-failure.json", failure, 0o600, durable=False)
         # Publish the cause before potentially slow FFmpeg/socket teardown.
@@ -585,6 +642,8 @@ class RollingBuffer:
         self.capture_failure = {}
         self.raw_at = None
         self.raw_received = 0
+        self.live_sent = 0
+        self.live_sent_at = None
         self.ram_segments = []
         self.disk_segments = []
         self.disk_process = None
@@ -669,7 +728,7 @@ class RollingBuffer:
                 while self.raw_preroll and (self.raw_bytes > RAW_BYTES or now - self.raw_preroll[0][0] > RAW_SECONDS):
                     self.raw_bytes -= len(self.raw_preroll.popleft()[1])
                 for writer, queue in list(self.live_clients.items()):
-                    if queue.full():
+                    if queue.full(len(data)):
                         if not self.raw_overflow:
                             LOG.warning("Live TV relay reader queue overflow (paused=%s)", self.live_paused)
                         self.raw_overflow = True
@@ -696,30 +755,38 @@ class RollingBuffer:
                   "relay_age": round(now - self.raw_at, 3) if self.raw_at is not None else None,
                   "relay_overflow": self.raw_overflow,
                   "relay_queue_chunks": max((q.qsize() for q in self.live_clients.values()), default=0)}
+        health.update(relay_queue_bytes=max((q.bytes for q in self.live_clients.values()), default=0),
+                      relay_clients=len(self.live_clients), relay_sent_bytes=self.live_sent,
+                      relay_send_age=round(now - self.live_sent_at, 3) if self.live_sent_at is not None else None)
         health.update(archive_reads=self.archive_reads,
                       archive_read_seconds=round(self.archive_read_seconds, 3),
                       archive_read_max_seconds=round(self.archive_read_max, 3),
                       archive_read_pending=self.archive_read is not None)
         # Only fixed numeric fields, never paths, authentication or raw metadata.
-        for name in ("upstream_bytes", "upstream_age", "capture_write_age", "capture_queue_chunks"):
+        for name in ("upstream_bytes", "upstream_age", "capture_write_age", "capture_queue_chunks",
+                     "capture_queue_bytes", "capture_queue_peak_bytes"):
             value = self.capture_health.get(name)
             health[name] = value if type(value) in (int, float) and math.isfinite(value) else None
         return health
 
     async def serve_live(self, writer):
-        queue = asyncio.Queue(maxsize=RAW_QUEUE)
+        queue = LiveQueue()
         initial = [data for _, data in self.raw_preroll]
         self.live_clients[writer] = queue
         try:
             for data in initial:
                 writer.write(data)
                 await writer.drain()
+                self.live_sent += len(data)
+                self.live_sent_at = time.monotonic()
             while not self.raw_error:
                 data = await queue.get()
                 if data is None:
                     break
                 writer.write(data)
                 await writer.drain()
+                self.live_sent += len(data)
+                self.live_sent_at = time.monotonic()
         finally:
             self.live_clients.pop(writer, None)
 

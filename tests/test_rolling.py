@@ -269,7 +269,10 @@ class ActivationTests(unittest.IsolatedAsyncioTestCase):
         ts.buffer = None
         with patch("satip_controller.timeshift.storage", return_value=CONFIG), \
              patch("satip_controller.timeshift.time.monotonic", return_value=retry_after + 1):
+            self.assertIsNone(await ts.update(self.player.ipc, 123))
+            self.assertIn("Preparing", await ts.action(self.player.ipc, "pause"))
             self.assertEqual(await ts.update(self.player.ipc, 123), "ready")
+            self.assertNotIn("USB storage available", ts.notice)
 
     async def test_cancelled_start_cleans_up(self):
         with patch("satip_controller.timeshift.storage", return_value=CONFIG), patch("satip_controller.rolling.RollingBuffer") as rolling:
@@ -662,14 +665,14 @@ class RetryTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await ts.update(Mock(), 1), "storage")
             self.assertEqual(ts.notice, "Live TV relay unavailable")
 
-    async def test_repeated_runtime_failure_exhausts_automatic_retries(self):
+    async def test_repeated_runtime_failure_requires_explicit_retry(self):
         ts = Timeshift()
         buffer = Mock(config=CONFIG, error="Input lost", raw_error="",
                       capture_failure={}, start=AsyncMock(return_value=True), close=AsyncMock())
         with patch("satip_controller.timeshift.storage", return_value=CONFIG), \
                 patch("satip_controller.rolling.RollingBuffer", return_value=buffer) as rolling, \
                 patch("satip_controller.timeshift.time.monotonic", return_value=100) as clock:
-            for delay in (30, 60, 120, None):
+            for attempt, delay in enumerate((30, 30, 30, 30)):
                 await ts.prepare("live", "header", Path("/unused"), AsyncMock())
                 self.assertIs(ts.buffer, buffer)
                 self.assertEqual(await ts.update(Mock(), 1), "storage")
@@ -677,7 +680,10 @@ class RetryTests(unittest.IsolatedAsyncioTestCase):
                 await ts.close()
                 if delay:
                     clock.return_value = ts.retry_after + 1
-                    self.assertEqual(await ts.update(Mock(), 1), "ready")
+                    self.assertIsNone(await ts.update(Mock(), 1))
+                    if attempt < 3:
+                        self.assertIn("Preparing", await ts.action(Mock(), "pause"))
+                        self.assertEqual(await ts.update(Mock(), 1), "ready")
             calls = rolling.call_count
             self.assertEqual(await ts.prepare("live", "header", Path("/unused"), AsyncMock()), "live")
             self.assertEqual(rolling.call_count, calls)
@@ -769,13 +775,15 @@ class RetryTests(unittest.IsolatedAsyncioTestCase):
             self.assertIs(ts.buffer, buffer)
             self.assertEqual(ts.retry_delay, 30)
 
-    async def test_failed_capture_has_bounded_backoff_then_stays_live(self):
+    async def test_start_failure_stays_live_until_explicit_retry(self):
         timeshift = Timeshift()
         with patch("satip_controller.timeshift.storage", return_value=CONFIG), patch("satip_controller.rolling.RollingBuffer") as rolling, patch("satip_controller.timeshift.time.monotonic", return_value=100) as clock:
             rolling.return_value.start = AsyncMock(side_effect=OSError("Capture failed"))
             rolling.return_value.close = AsyncMock()
-            for delay in (30, 60, 120, None):
+            for delay in (30, 30, 30, 30):
                 now = clock.return_value
+                if timeshift.retry_deferred:
+                    self.assertIn("Preparing", await timeshift.action(Mock(), "pause"))
                 self.assertEqual(await timeshift.prepare("live", "header", Path("/unused"), AsyncMock()), "live")
                 self.assertEqual(timeshift.retry_after, now + delay if delay else None)
                 if delay:
@@ -960,12 +968,13 @@ class RawPassthroughTests(unittest.IsolatedAsyncioTestCase):
         buffer.live_paused = True
         buffer.raw_reader = Mock(read=AsyncMock(side_effect=[b"raw-bytes", b""]))
         writer = Mock()
-        queue = asyncio.Queue(maxsize=1)
-        queue.put_nowait(b"earlier")
+        from satip_controller.rolling import LiveQueue, RAW_BYTES
+        queue = LiveQueue()
+        queue.put_nowait(bytes(RAW_BYTES))
         buffer.live_clients[writer] = queue
         await buffer.feed_raw()
         self.assertTrue(buffer.raw_overflow)
-        self.assertLessEqual(queue.qsize(), 1)
+        self.assertLessEqual(queue.bytes, RAW_BYTES)
         writer.transport.abort.assert_not_called()
         self.assertEqual(buffer.raw_preroll[0][1], b"raw-bytes")
 
@@ -987,21 +996,59 @@ class RawPassthroughTests(unittest.IsolatedAsyncioTestCase):
             self.assertAlmostEqual(first_video_pts(path, 1), -1, places=4)
 
 
+class LiveQueueTests(unittest.IsolatedAsyncioTestCase):
+    async def test_fragmented_live_burst_preserves_all_bytes_and_wakes_reader(self):
+        from satip_controller.rolling import LiveQueue
+        queue = LiveQueue()
+        reader = asyncio.create_task(queue.get())
+        await asyncio.sleep(0)
+        for _ in range(4096):
+            queue.put_nowait(b"x" * 188)
+        data = await reader
+        while queue.qsize():
+            data += queue.get_nowait()
+        self.assertEqual(data, b"x" * (4096 * 188))
+        self.assertEqual(queue.bytes, 0)
+        self.assertFalse(queue.available.is_set())
+
+    async def test_byte_limit_and_terminal_signal(self):
+        from satip_controller.rolling import LiveQueue, RAW_BYTES
+        queue = LiveQueue()
+        queue.put_nowait(bytes(RAW_BYTES))
+        with self.assertRaises(asyncio.QueueFull):
+            queue.put_nowait(b"x")
+        queue.put_nowait(None)
+        self.assertEqual(len(await queue.get()), RAW_BYTES)
+        self.assertIsNone(await queue.get())
+        self.assertEqual(queue.bytes, 0)
+
+
 class CaptureFeedTests(unittest.TestCase):
-    def test_full_muxer_queue_never_blocks_live_pump_or_drops_silently(self):
-        from satip_controller.rolling import CaptureFeed, RAW_QUEUE
+    def test_fragmented_burst_coalesces_without_false_overflow(self):
+        from satip_controller.rolling import CaptureFeed, FEED_BLOCK
         feed = CaptureFeed(Mock())
-        for _ in range(RAW_QUEUE):
-            self.assertTrue(feed.offer(b"transport packet"))
+        for _ in range(4096):
+            self.assertTrue(feed.offer(b"x" * 188))
+        self.assertFalse(feed.failed.is_set())
+        self.assertEqual(feed.queued_bytes, 4096 * 188)
+        self.assertLessEqual(len(feed.pending), feed.queued_bytes // (FEED_BLOCK - 188) + 1)
+        self.assertEqual(b"".join(feed.pending), b"x" * (4096 * 188))
+
+    def test_full_muxer_queue_never_blocks_live_pump_or_drops_silently(self):
+        from satip_controller.rolling import CaptureFeed, RAW_BYTES, FEED_BLOCK
+        feed = CaptureFeed(Mock())
+        for _ in range(RAW_BYTES // FEED_BLOCK):
+            self.assertTrue(feed.offer(bytes(FEED_BLOCK)))
         self.assertFalse(feed.offer(b"overflow"))
         self.assertTrue(feed.failed.is_set())
-        self.assertEqual(feed.pending.qsize(), RAW_QUEUE)
+        self.assertEqual(feed.queued_bytes, RAW_BYTES)
+        self.assertEqual(feed.failure["feed_reason"], "queue_overflow")
         self.assertFalse(feed.offer(b"later"))
         feed.source.write.assert_not_called()
 
     def test_blocked_pipe_writer_does_not_block_producer(self):
         import threading
-        from satip_controller.rolling import CaptureFeed, RAW_QUEUE
+        from satip_controller.rolling import CaptureFeed, RAW_BYTES, FEED_BLOCK
         entered, release = threading.Event(), threading.Event()
         source = Mock()
         def blocked_write(data):
@@ -1014,8 +1061,8 @@ class CaptureFeedTests(unittest.TestCase):
         thread.start()
         try:
             self.assertTrue(entered.wait(1))
-            for _ in range(RAW_QUEUE):
-                self.assertTrue(feed.offer(b"next"))
+            for _ in range(RAW_BYTES // FEED_BLOCK):
+                self.assertTrue(feed.offer(bytes(FEED_BLOCK)))
             self.assertFalse(feed.offer(b"overflow"))
             self.assertTrue(feed.failed.is_set())
         finally:
@@ -1032,11 +1079,11 @@ class CaptureFeedTests(unittest.TestCase):
         feed.offer(b"second")
         source.flush.side_effect = [None, lambda: None]
         def flush():
-            if source.write.call_count == 2:
+            if source.write.call_count == 1:
                 feed.closed.set()
         source.flush.side_effect = flush
         feed.run()
-        self.assertEqual([c.args[0] for c in source.write.call_args_list], [b"first", b"second"])
+        self.assertEqual([c.args[0] for c in source.write.call_args_list], [b"firstsecond"])
         self.assertFalse(feed.failed.is_set())
         source.close.assert_called_once()
 
@@ -1048,6 +1095,8 @@ class CaptureFeedTests(unittest.TestCase):
         feed.offer(b"data")
         feed.run()
         self.assertTrue(feed.failed.is_set())
+        self.assertEqual(feed.failure["feed_reason"], "pipe_write")
+        self.assertEqual(feed.failure["feed_exception"], "BrokenPipeError")
         source.close.assert_called_once()
 
     def test_relay_diagnostics_are_bounded_and_secret_free(self):

@@ -145,9 +145,11 @@ class LifecycleTests(Fixture, unittest.IsolatedAsyncioTestCase):
                 while not self.player.load.await_count:
                     await asyncio.sleep(.01)
                 c.request(self.data['favourites'][-1])
+                requested_at = c.requested_at
                 while self.player.load.await_count < 2:
                     await asyncio.sleep(.05)
             self.assertEqual(c.reason, 'load_timeout')
+            self.assertGreater(c.requested_at, requested_at)
             self.assertEqual(self.player.load.await_args.args[0].uuid, c.requested)
             self.assertIsNone(c.playing)
             self.assertEqual(self.state.data['channel'], self.data['favourites'][0])

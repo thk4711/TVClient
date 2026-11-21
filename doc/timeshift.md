@@ -62,8 +62,10 @@ channel change, search, browser/YouTube viewing, player restart or reboot.
 USB or capture failure returns to live with a notice. **TV input interrupted**
 means the incoming television stream was interrupted; check the TV source and
 network, not just USB storage. **Time-shift capture stopped** indicates a capture
-problem. Neither notice is a reason to format the drive. Repeated capture failures
-limit automatic retries so direct live TV can continue; Pause requests another attempt.
+problem. Neither notice is a reason to format the drive. After a prebuffer failure,
+direct live TV continues without timed time-shift retries interrupting the picture.
+Pause requests another attempt; wait for TV to resume, then press Pause again.
+Changing channel or reconnecting the configured drive also permits a new attempt.
 
 ## Mounting persistence and removal
 

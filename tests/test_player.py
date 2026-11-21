@@ -23,6 +23,33 @@ class PlayerTests(Fixture,unittest.IsolatedAsyncioTestCase):
         self.real.process=type('Process',(),{'returncode':None})()
     async def asyncTearDown(self): await self.state.close()
 
+    def test_live_stall_defers_prebuffer_but_keeps_hardware_decoder(self):
+        ts = self.real.timeshift
+        ts.config = {"uuid": "usb"}
+        ts.buffer = Mock(live_reader=True)
+        self.real.recover("playback_stalled")
+        self.assertEqual(ts.failed_uuid, "usb")
+        self.assertTrue(ts.retry_deferred)
+        self.assertEqual(self.real.hwdec, "v4l2m2m-copy")
+
+    def test_archive_or_intentional_pause_does_not_disable_capture(self):
+        ts = self.real.timeshift
+        for active, paused, live in ((True, False, False), (False, True, True)):
+            ts.active, ts.paused = active, paused
+            ts.buffer = Mock(live_reader=live)
+            self.real.recover("playback_stalled")
+            self.assertFalse(ts.retry_deferred)
+
+    def test_cache_health_is_bounded_and_secret_free(self):
+        from satip_controller.player import cache_health
+        value = cache_health({"path": "private", "cache-duration": 0, "eof": False,
+            "ts-per-stream": [{"type": "audio", "reader-pts": 10, "cache-duration": float("nan"),
+                               "path": "private"}] * 20})
+        self.assertEqual(value["cache-duration"], 0)
+        self.assertEqual(len(value["ts-per-stream"]), 8)
+        self.assertEqual(value["ts-per-stream"][0], {"type": "audio", "reader-pts": 10})
+        self.assertNotIn("path", value)
+
     async def test_splash_start_defers_window_until_overlay_can_be_queued(self):
         self.real.close = AsyncMock()
         with patch.dict(os.environ, {"SATIP_BOOT_SPLASH": "1"}), \

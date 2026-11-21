@@ -34,6 +34,13 @@ old session can cause a short final filesystem/journal flush, not continuous wri
 Without usable USB, newly loaded TV uses the original direct live path. Reconnecting
 configured storage can briefly reload TV to enable the RAM prebuffer, not USB capture.
 
+Capture input and each live-reader queue are independently bounded to 6 MiB of
+pending data. Short reads are coalesced into blocks up to 64 KiB; a count of tiny
+HTTP reads is not a measure of actual backlog. Capture also holds at most one
+in-flight input block (at most 64 KiB), independent of its queue. Overflow remains
+an explicit capture failure, never silent byte dropping or unlimited buffering.
+The raw preroll, socket buffers, mpv caches and RAM segments have separate costs.
+
 ## Playback controls
 
 User bindings are listed in [Playback controls](timeshift.md#playback-controls).
@@ -148,12 +155,14 @@ limit. Changing the budget trims history without ending the session.
   indefinitely paused position.
 - USB disappearance, read-only storage, insufficient space, failed capture or
   unusable media returns to direct live TV with an explicit notice. Transient
-  RAM capture failures (during startup or established playback) retry after 30,
-  60 and 120 seconds, then retain direct live TV without further automatic interruptions.
-  Starting a replacement capture does not reset this budget: input and capture writes
-  and recently observed health snapshots must remain fresh for 120 seconds before
-  backoff resets; a frozen index cannot count as healthy capture. Pause requests an explicit retry;
-  storage reconnection or channel changes also allow a new attempt. These retries
+  RAM capture failures (during startup or established playback) keep direct live TV
+  until an explicit Pause request, a channel change or storage reconnection permits
+  another attempt. A timer alone never reloads recovered live TV to retry optional
+  prebuffering. Live-relay playback stalls/load timeouts also select direct TV for
+  recovery; intentional pause/archive playback is excluded from that fallback.
+  A retry notice says that time shift is being prepared, not that USB was connected.
+  Storage-availability notices are reserved for a newly observed storage identity.
+  These retries
   never start USB writes automatically. A failed USB activation restores live
   playback/unpaused state; another Pause explicitly retries USB activation.
 

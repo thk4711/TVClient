@@ -36,6 +36,22 @@ LIVE_BUFFER_OPTIONS = {"cache": "yes", "cache-pause": "yes",
                        "cache-pause-initial": "yes", "cache-pause-wait": "1"}
 
 
+def cache_health(value):
+    """Bounded per-stream cache telemetry, never arbitrary mpv metadata."""
+    def numbers(item):
+        return {key: item[key] for key in ("cache-duration", "reader-pts", "cache-end",
+                "fw-bytes", "raw-input-rate") if type(item.get(key)) in (int, float)
+                and math.isfinite(item[key])}
+    result = numbers(value)
+    result.update({key: value[key] for key in ("eof", "underrun", "idle")
+                   if type(value.get(key)) is bool})
+    streams = value.get("ts-per-stream")
+    if isinstance(streams, list):
+        result["ts-per-stream"] = [{"type": item["type"], **numbers(item)}
+            for item in streams[:8] if isinstance(item, dict) and item.get("type") in ("video", "audio")]
+    return result
+
+
 def url(channel):
     return f"http://127.0.0.1:9981/stream/channel/{channel.uuid}?profile=pass"
 
@@ -117,6 +133,12 @@ class Player:
         self.switch_experiments = SwitchExperiments()
 
     def recover(self, reason):
+        ts = self.timeshift
+        if (reason in ("playback_stalled", "load_timeout") and ts.buffer
+                and ts.buffer.live_reader and not ts.active and not ts.paused):
+            ts.capture_failed(ts.config or ts.buffer.config)
+            ts.notice = "Live TV prebuffer stalled – returning to direct live TV"
+            LOG.warning("Live relay playback failed; keeping direct TV until an explicit time-shift retry")
         if reason == "ipc_timeout" and self.hwdec != "no":
             # Some Pi/FFmpeg V4L2 combinations block the mpv core indefinitely.
             # Keep software decoding for this controller lifetime, including zaps.
@@ -373,10 +395,12 @@ class Player:
         # Explicit property allowlist: never expose paths, headers or raw IPC.
         names = ("paused-for-cache", "demuxer-cache-duration", "frame-drop-count",
                  "decoder-frame-drop-count", "avsync", "hwdec-current",
-                 "time-pos", "audio-pts", "volume", "mute")
+                 "time-pos", "audio-pts", "volume", "mute", "demuxer-cache-state")
         async def reading(name):
             try:
                 value = await self.ipc.get(name)
+                if name == "demuxer-cache-state" and isinstance(value, dict):
+                    return cache_health(value)
                 if type(value) in (bool, str):
                     return value[:80] if isinstance(value, str) else value
                 if type(value) in (int, float) and math.isfinite(value):

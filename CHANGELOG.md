@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Bound capture/live-reader backlog by bytes and coalesce fragmented reads,
+  avoiding false chunk-count overflows after channel switching.
+- Keep recovered direct TV stable after prebuffer failures; retry time shifting
+  on Pause, channel change or storage reconnection, not a periodic reload.
+  Reserve USB-availability notifications for storage detection.
+- Recover live-relay stalls through direct TV and report bounded per-stream cache,
+  relay delivery and capture overflow/write diagnostics with accurate recovery timing.
+
 ## [0.1.1] - 2026-11-21
 
 ### Release

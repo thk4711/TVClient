@@ -37,6 +37,17 @@ evidence of stream discontinuities, not proof of a Wi-Fi fault. Later cache
 pauses can still reflect source/network interruptions; correlate relay and
 upstream byte/age counters rather than assuming the USB drive is responsible.
 
+`health.demuxer-cache-state.ts-per-stream` reports bounded audio/video cache
+durations and reader/end timestamps. If upstream and capture ages remain fresh
+but one selected stream has no cache, investigate missing/discontinuous stream
+timestamps or track changes; receipt of TS bytes alone does not prove playable
+audio/video. `relay_sent_bytes`, `relay_send_age`, `relay_clients` and
+`relay_queue_bytes` distinguish relay input from successful local socket writes.
+Socket writes do not prove decoder consumption or physical picture output.
+A live-relay stall recovers using direct TV without immediately recreating the
+optional prebuffer. Recovery timing starts at failure handling, includes cleanup
+and retry delay, and does not reuse the earlier channel request's elapsed time.
+
 ## Time shift unexpectedly returns to live
 
 Before rebooting, read these files over SSH (an absent failure record means
@@ -60,11 +71,20 @@ tuner, satellite signal, network or client. **Time-shift capture stopped** indic
 a muxer/segment failure; the exit code is recorded without retaining raw stderr.
 Do not lengthen deadlines or suppress recovery to hide these symptoms.
 
-Automatic capture retries use 30/60/120-second backoff, including failures after
-a replacement process starts. After exhaustion, direct live TV continues without
-further automatic prebuffer reloads. Fresh input/capture writes for 120 seconds
-reset the retry budget; Pause, channel changes and storage reconnection permit
-a new attempt. A retry never starts USB writes automatically.
+After a RAM capture failure, direct live TV continues without timed prebuffer
+reloads. Pause explicitly requests another attempt; channel changes and storage
+reconnection also permit reuse. A retry never starts USB writes automatically.
+The older application reused **USB storage available** for a scheduled capture
+retry even when the drive stayed mounted. That notification did not establish
+a physical USB disconnect. Current explicit retries show **Preparing time shift**.
+
+For `capture_blocked`, `feed_reason=queue_overflow` distinguishes exhausted
+byte-bounded buffering from `feed_reason=pipe_write`; the latter also records a
+sanitized exception class/error number. `capture_queue_bytes` and
+`capture_queue_peak_bytes` help identify bursts or a blocked muxer. Small HTTP
+reads are coalesced; neither capture nor the live reader is limited by an arbitrary
+number of network reads. The limit remains 6 MiB per queue, with no silent
+capture-data loss or unbounded allocation.
 
 In the USB record,
 `ram_index`/`ram_segment` failures indicate stalled capture or missing RAM
