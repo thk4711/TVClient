@@ -86,12 +86,51 @@ class DocumentationTests(unittest.TestCase):
         for asset in ("SHA256SUMS", "RELEASE_NOTES.md",
                       "satip-sources-and-licences-v0.1.1.tar.gz"):
             self.assertIn(asset, release)
-        self.assertIn("copyleft corresponding sources", release)
+        self.assertIn("copyleft corresponding sources", release.lower())
         self.assertNotIn("RELEASE_SHA256SUMS", release)
         self.assertNotIn("VERIFY.md", release)
         manual = (ROOT / "doc/user-manual.md").read_text()
         self.assertIn("**SHA256SUMS**", manual)
         self.assertIn("both the ZIP and extracted", manual)
+
+    def test_release_runbook_checksum_example(self):
+        text = (ROOT / "doc/releasing.md").read_text()
+        section = text.split("## 6. Generate the one SHA-256 file", 1)[1]
+        code = section.split("<<'PY'\n", 1)[1].split("\nPY\n", 1)[0]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            import zipfile
+            raw = b"example image"
+            image = root / "satip-rpi4-v0.1.2.img.zip"
+            with zipfile.ZipFile(image, "w") as archive:
+                archive.writestr("sdcard.img", raw)
+            (root / "RELEASE_NOTES.md").write_text("Release notes")
+            (root / "satip-sources-and-licences-v0.1.2.tar.gz").write_bytes(b"test sources")
+            sums = root / "BUILD_SHA256SUMS"
+            sums.write_text(hashlib.sha256(raw).hexdigest() + "  sdcard.img\n")
+            command = [sys.executable, "-c", code, str(root), "0.1.2", str(sums)]
+            subprocess.run(command, check=True, capture_output=True)
+            actual = dict((line.split()[1], line.split()[0])
+                          for line in (root / "SHA256SUMS").read_text().splitlines())
+            self.assertEqual(set(actual), {"satip-rpi4-v0.1.2.img.zip", "RELEASE_NOTES.md",
+                                          "satip-sources-and-licences-v0.1.2.tar.gz", "sdcard.img"})
+            self.assertEqual(actual["sdcard.img"], hashlib.sha256(raw).hexdigest())
+            for name, digest in actual.items():
+                if name != "sdcard.img":
+                    self.assertEqual(digest, hashlib.sha256((root / name).read_bytes()).hexdigest())
+            sums.write_text("0" * 64 + "  sdcard.img\n")
+            result = subprocess.run(command, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Raw image does not match", result.stderr)
+
+    def test_release_runbook_publishes_only_explicit_assets(self):
+        text = (ROOT / "doc/releasing.md").read_text()
+        command = text.split('gh release create "$TAG"', 1)[1].split("\n~~~", 1)[0]
+        self.assertNotIn("--draft", command)
+        self.assertNotIn("--prerelease", command)
+        self.assertNotIn("*", command)
+        self.assertEqual(command.count('  "$RELEASE_DIR/'), 4)
+        self.assertIn("--verify-tag --latest", command)
 
     def test_current_documentation_inventory_matches_build_and_routes(self):
         from satip_controller.manual import GUIDES

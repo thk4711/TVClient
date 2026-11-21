@@ -1,90 +1,108 @@
-# Building and publishing a release candidate
+# Creating an image release
 
 **Audience: developers and advanced administrators.**
 
 [Documentation index](README.md) · [Image build guide](../buildroot/README.md) · [Validation](validation.md)
 
-The implementation and qualification work needed for the first downloadable and
-qualified image release is tracked in the [image release plan](image-release-plan.md).
-That plan does not change the current release status or authorize publication.
-
-The current profile produces **development installation images**. Its metadata
-and wrapper deliberately require `release=false`. There is no qualified release
-profile, data-preserving firmware updater, or demonstrated bit-for-bit reproducible
-build. Publishing source or passing CI does not change those boundaries.
+This is the maintainer runbook for building and publishing a Raspberry Pi 4 image.
+Publish directly as a normal GitHub release: **no draft and no prerelease**.
+Upload exactly four assets, using the layout below.
+Prepare and check all assets before publication. Do not add features during release
+preparation or claim hardware checks that have not actually been completed.
 
 ## Published image
 
 The [v0.1.1 GitHub release](https://github.com/thk4711/TVClient/releases/tag/v0.1.1)
-is published as a normal release, not a draft or prerelease. Its four uploaded assets are
-the image ZIP, `SHA256SUMS`, `RELEASE_NOTES.md` and one
-`satip-sources-and-licences-v0.1.1.tar.gz` bundle. The source tag identifies commit
-`1e94c75d3cbe761064cd7bfdf96ca44f04eb3446`; publication does not change the image
-qualification boundaries described above. The image bytes and source tag are unchanged by asset consolidation.
-Release-specific capabilities, installation precautions and limitations are in
-the notes; the image already includes its offline user manual.
+has exactly four uploaded assets:
 
-## 1. Select the candidate and builder
+- `satip-rpi4-v0.1.1.img.zip`
+- `SHA256SUMS`
+- `RELEASE_NOTES.md`
+- `satip-sources-and-licences-v0.1.1.tar.gz`
 
-Review and commit the intended public source before selecting a candidate revision.
-Include newly added source files, documentation and licences; inspect the candidate
-file list and history for private content. Keep generated packages/images out of the
-source tree. The [examples](../examples/README.md) are reference files, not the image's
-runtime configuration.
+Its source tag identifies commit `1e94c75d3cbe761064cd7bfdf96ca44f04eb3446`.
+GitHub also displays its automatic project-source ZIP/tar links. These are not
+flashable images and do not contain the third-party corresponding sources.
+The image already includes the offline user manual.
 
-Synchronize the version in `pyproject.toml`, local Buildroot package recipes and
-application-build metadata when changing versions. Record the candidate commit,
-Buildroot pin, kernel/firmware pins and FFmpeg backport revision. Preserve the
-current development metadata until a separately reviewed release policy exists.
+The current builder still uses the `development-foundation` profile with
+`release=false`. This describes the build/qualification boundary, not unfinished
+features or whether a GitHub download exists. All current features are tested
+and working within their documented compatibility limits. A normal GitHub release
+is not by itself a complete exact-image hardware qualification or a reproducibility
+certificate. See [Validation](validation.md) and the [image release plan](image-release-plan.md).
 
-Use an isolated Linux amd64 Debian build account, following the prerequisites in
-the image guide. Record Debian release, architecture, installed host package
-versions, compiler/make/Python versions, build paths, environment and job count.
-No specific builder image digest, minimum RAM/disk capacity, or build duration has
-been qualified for the current source; measure these during candidate builds.
-Do not imply that the helper's platform preflight establishes that qualification.
+## 1. Select the version and source commit
 
-### Clean public source is required for legal-info
+Use a new version for a new image, for example `0.1.2` / `v0.1.2`. Never move
+an existing tag or replace its published image with newly built bytes.
 
-**Do not collect legal-info from a private working repository.** The pinned
-Buildroot `package/pkg-generic.mk` local/override legal-info archiver rsyncs the
-entire package source directory with VCS exclusions, without the package-specific
-normal-build rsync allowlist. `satip-app` uses the repository root. Ignored private
-backups, host settings, credentials and generated distributions could therefore
-be included even though ordinary image staging excludes them.
+Synchronize the version in these files:
 
-Use a fresh clone of the reviewed public repository/tag, never a filesystem copy
-of the private working directory. Keep outputs, artifacts and package-building
-metadata outside it. For example, on the build host (replace all placeholders):
+- `pyproject.toml`
+- `satip_controller/__init__.py`
+- `buildroot/external/package/satip-app/satip-app.mk`
+- `buildroot/external/package/satip-splash/satip-splash.mk`
+- `buildroot/external/board/satip/validate-app-build.py`
+
+Update `CHANGELOG.md`, README download links, `doc/installation.md` and
+`doc/user-manual.md` for the intended version. Regenerate the printable manual
+with `python3 scripts/render_manual.py`. Review the intended public file list
+and history for private content, commit only the reviewed changes and push the
+commit to GitHub. Record its full SHA as `COMMIT`. The release tag is created
+later, after the asset set is ready; the build does not need a tag beforehand.
+
+Run the [automated checks](development.md#automated-tests), including application
+and validation suites, target-dependency fixtures, native splash, browser tests,
+lint/type checks and dependency audit. Require GitHub Checks to pass for this
+exact commit. Keep Python package checks as internal testing, not image-release
+downloads. Record platform skips and results privately.
+
+## 2. Prepare a clean build on Linux amd64 Debian
+
+Build on the Debian build host, **not on the television Pi**. Install the
+prerequisites in [the image guide](../buildroot/README.md#native-amd64-debian-build).
+Use a non-root account, sufficient RAM/disk space and a reviewed job count.
+Record OS/package/tool versions, pins, build paths and elapsed time privately.
+No pinned builder image or bit-for-bit reproducible build is currently qualified.
+
+On that host, set the following values. Replace the commit placeholder with the
+reviewed full SHA; use a new directory for every candidate:
 
 ~~~sh
-PUBLIC_REPOSITORY=https://github.com/OWNER/REPOSITORY.git
-CANDIDATE_TAG=v0.1.1
-SOURCE=/home/BUILD_USER/releases/candidate/source
-export BUILDROOT_DIR=/home/BUILD_USER/releases/candidate/buildroot
-export SATIP_OUTPUT_DIR=/home/BUILD_USER/releases/candidate/output
-export BR2_DL_DIR=/home/BUILD_USER/releases/downloads
-ARTIFACTS=/home/BUILD_USER/releases/candidate/artifacts
+set -eu
+VERSION=0.1.2
+TAG=v$VERSION
+COMMIT=REVIEWED_FULL_COMMIT_SHA
+PUBLIC_REPOSITORY=https://github.com/thk4711/TVClient.git
+BASE=$HOME/releases/satip-$TAG
+SOURCE=$BASE/source
+export BUILDROOT_DIR=$BASE/buildroot
+export SATIP_OUTPUT_DIR=$BASE/output
+export BR2_DL_DIR=$HOME/releases/downloads
+ARTIFACTS=$BASE/artifacts
+RELEASE_DIR=$BASE/release
 
-git clone --branch "$CANDIDATE_TAG" --single-branch "$PUBLIC_REPOSITORY" "$SOURCE"
-git -C "$SOURCE" rev-parse HEAD
-git -C "$SOURCE" status --porcelain --untracked-files=all
+test ! -e "$BASE"
+mkdir -p "$BASE" "$RELEASE_DIR"
+git clone "$PUBLIC_REPOSITORY" "$SOURCE"
+git -C "$SOURCE" checkout --detach "$COMMIT"
+test "$(git -C "$SOURCE" rev-parse HEAD)" = "$COMMIT"
+test -z "$(git -C "$SOURCE" status --porcelain --untracked-files=all)"
 ~~~
 
-Require an empty status and compare the commit to the reviewed candidate. Also
-inspect the directory inventory: Git status omits ignored files. Do not copy
-private INI/provisioning files into this clone. Use fresh source/output paths for
-each candidate; share only the download cache. The commands below create outputs.
+Inspect the checkout inventory too: Git status omits ignored files. Do not copy
+private INI/provisioning files, credentials, backups, packages or images into it.
+Keep output/artifacts outside the source tree. Share only the download cache;
+an existing clean, correctly pinned Buildroot checkout may also be reused with
+its explicit path, but source/output directories must be fresh.
 
-## 2. Run checks and build the image
+**Never collect legal-info from the private working repository.** Buildroot's
+local-package legal archiver copies the source root without its normal image
+rsync allowlist; `satip-app` uses the whole repository root. Ignored private
+files could therefore enter a source archive even if image staging excludes them.
 
-Run the automated checks documented in [Development](development.md) from a
-separate clean test checkout. Include Python 3.14 with the Buildroot dependency
-fixture, native splash compilation/tests, browser/device tests and package checks.
-Dependency fixtures approximate target dependencies; they do not execute AArch64
-binaries. Record commands, results and any skipped coverage.
-
-On the isolated build host, configure and build from the clean source:
+## 3. Build and collect the image
 
 ~~~sh
 "$SOURCE/buildroot/build.sh" --configure-only
@@ -94,21 +112,34 @@ python3 "$SOURCE/scripts/build_image.py" --execution local \
   --artifacts-dir "$ARTIFACTS" --jobs 16
 ~~~
 
-Adjust the job count to the builder. The wrapper is CLI/INI configured; exported
-shell-helper variables are not substitutes for its explicit path arguments.
-Do not run the direct helper and wrapper concurrently. The output must be fresh
-for a candidate, even though the wrapper supports incremental development builds.
+Adjust jobs to the builder. Do not run the shell helper and wrapper concurrently.
+The wrapper's explicit arguments are necessary; exported helper variables do not
+replace them. It checks the pinned inputs and collects a unique artifact set.
 
-Require the completed artifact directory's `VERIFIED.json`, matching source/Git
-identity, resolved configuration and checksums. Inspect image partition/layout and
-installed contents. The hooks refresh board boot configuration and validate exact
-application source inventories; they are not a filesystem-wide attestation or
-hardware acceptance test. Preserve logs, but review host paths and other metadata
-before publishing them.
+Set `BUILD_ARTIFACTS` to the **completed directory printed by the wrapper**, not
+an older directory found by a wildcard. Require its `VERIFIED.json` and check:
 
-## 3. Collect third-party licences and corresponding sources
+- `source_commit` equals `COMMIT` and `source_dirty` is false.
+- Input hashes, resolved configuration and recorded package versions match.
+- ZIP inventory/CRC and raw image digest pass; partition/layout and installed
+  contents are appropriate, including factory-empty data and no private identity.
+- The source checkout remains unchanged throughout the build.
 
-Run against the **same clean checkout, output and configuration** used above:
+Copy the verified ZIP without recompressing it:
+
+~~~sh
+# Set this to the actual completed directory from the wrapper output:
+BUILD_ARTIFACTS=/absolute/path/to/completed/satip-foundation-directory
+cp "$BUILD_ARTIFACTS/sdcard.img.zip" \
+  "$RELEASE_DIR/satip-rpi4-v$VERSION.img.zip"
+~~~
+
+The renamed ZIP still contains exactly one `sdcard.img` member. Retain the
+original manifests, logs and build output privately; they are not separate assets.
+
+## 4. Collect and assemble one source/licence bundle
+
+Run against the **same clean source, output and configuration** as the image:
 
 ~~~sh
 make -C "$BUILDROOT_DIR" O="$SATIP_OUTPUT_DIR" \
@@ -118,160 +149,223 @@ make -s -C "$BUILDROOT_DIR" O="$SATIP_OUTPUT_DIR" \
   show-info > "$ARTIFACTS/package-info.json"
 ~~~
 
-Review `$SATIP_OUTPUT_DIR/legal-info/README`, warnings, target/host manifests,
-licence files, source archives and applied patch series. Inspect archive member
-inventories, including the local application package archive, before publishing.
-A successful `legal-info` command is not a completeness certificate.
+Review `legal-info/README`, warnings, actual licence texts, target manifest,
+source archives and patch series. A successful command is not a completeness
+certificate. Review every changed or unknown licence classification; do not
+blindly trust a source-selection expression or an upstream homepage link.
 
-The image includes separately licensed Linux, BusyBox, FFmpeg/x264, Tvheadend,
-Python/dependencies, fonts and Raspberry Pi/Wi-Fi firmware. The original SAT-IP
-code is MIT; that does not replace their licences. In particular:
+Create a fresh staging directory outside the checkout. Assemble:
 
-- Provide the applicable complete corresponding sources for the distributed
-  copyleft binaries, including local patches, build/configuration scripts and
-  the selected external tree. Publish them alongside the versioned binary with
-  equally usable download access; an upstream homepage alone is insufficient.
-- Check external Bootlin toolchain source coverage, including the runtime libc
-  and other redistributed toolchain components; review legal-info's omissions.
-- Review firmware redistribution conditions and preserve required notices.
-- Review yt-dlp's vendored components, not just its top-level Unlicense notice.
-- Preserve hls.js's Apache-2.0 attribution and full licence, the QR encoder's MIT
-  notice, and the MIT native-splash licence. The hls.js notice records the verified
-  bundled version/origin and the absence of a separate upstream NOTICE at that tag.
-- Preserve the FFmpeg backport's imported copyrights, licences and patch provenance.
+| Staging path | Material to include |
+|---|---|
+| `target-sources/` | Copyleft corresponding sources and applied patches/series for distributed GPL/LGPL/MPL components; review other source-requiring licences and alternative terms |
+| `target-licences/` | Required notices for **all** target packages, including permissive components, firmware, fonts and bundled hls.js/QR code |
+| `target-manifest.csv` | Exact target package versions, licence descriptions and original source locations |
+| `toolchain-runtime/` | External glibc/GCC runtime sources, notices, patches and relevant toolchain build machinery/configuration |
+| `build-sources/` | Exact public project revision and exact upstream Buildroot source/build machinery |
+| `configuration/` | Buildroot `.config`, Linux `build/linux-custom/.config` and the selected BusyBox `.config`; include other necessary configuration identified by review |
 
-Archive the complete public project revision as well as Buildroot legal-info.
-GitHub's automatic source archive of this project does not contain downloaded
-third-party corresponding source. For example:
+Use the target rows in `legal-info/manifest.csv` to select source directories
+under `legal-info/sources/PACKAGE-VERSION`. GPL/LGPL/MPL labels are a starting
+point, not an exhaustive legal classifier. Include alternative copyleft/permissive
+packages conservatively unless a reviewed choice establishes otherwise. Copy each
+selected package's archive **and all its applied patches/series**. Copy the entire
+target `legal-info/licenses/` inventory and target manifest.
+
+Do not simply archive all legal-info: unrelated host-tool source downloads,
+external-toolchain binaries and permissive-only source archives need not all be
+published. However, retain build scripts/configuration needed for the distributed
+binaries. Keep full legal-info and review evidence privately.
+
+### External toolchain material
+
+Ordinary legal-info omits external Bootlin runtime licence/source coverage.
+Identify the exact toolchain selected by the build, then consult its matching
+[Bootlin readme](https://toolchains.bootlin.com/downloads/releases/toolchains/aarch64/readmes/),
+[release source directories](https://toolchains.bootlin.com/downloads/releases/sources/)
+and [licence directories](https://toolchains.bootlin.com/downloads/releases/licenses/).
+Use HTTPS and check source archives against the matching pinned toolchain recipes.
+
+For the current `aarch64--glibc--stable-2025.08-1` toolchain, retain:
+
+- glibc `2.41-70-g1502c248d58cb99a203731707987a4342926e830` source and
+  `COPYING`, `COPYING.LIB`, `LICENSES`.
+- GCC `14.3.0` source, its applied patch files and `series`, plus `COPYING`,
+  `COPYING3`, `COPYING.LIB`, `COPYING3.LIB` and `COPYING.RUNTIME`.
+- The matching aarch64 toolchain defconfig and the complete
+  [Bootlin build machinery](https://github.com/bootlin/buildroot-toolchains) at
+  tag `toolchains.bootlin.com-2025.08.1`, commit
+  `83947c7bb6158072bc2f52b58e90891cd3dc04a2`.
+
+If the toolchain pin changes, reidentify this material; do not reuse the versions
+above by habit. No separate toolchain download is attached to the release.
+
+Archive the exact Git revisions without copying ignored/private files:
 
 ~~~sh
-git -C "$SOURCE" archive --format=tar --prefix=satip-source/ HEAD \
-  > "$ARTIFACTS/satip-source.tar"
-gzip -n "$ARTIFACTS/satip-source.tar"
-tar -C "$SATIP_OUTPUT_DIR" -czf "$ARTIFACTS/third-party-legal-info.tar.gz" legal-info
+LEGAL_STAGE=$BASE/legal-stage
+# Create this new directory and fill the other paths from the table above.
+mkdir -p "$LEGAL_STAGE/build-sources"
+git -C "$SOURCE" archive --format=tar --prefix=satip-source/ "$COMMIT" \
+  | gzip -n > "$LEGAL_STAGE/build-sources/satip-source.tar.gz"
+git -C "$BUILDROOT_DIR" archive --format=tar --prefix=buildroot-source/ HEAD \
+  | gzip -n > "$LEGAL_STAGE/build-sources/buildroot-source.tar.gz"
+# Also archive the matching reviewed Bootlin build machinery into toolchain-runtime.
 ~~~
 
-Include the exact Buildroot source revision/build machinery and any additional
-sources identified by the review. Retain the reviewed source/license bundles and
-all required accompanying material for as long as the corresponding binaries are
-available, and follow any longer retention required by the chosen distribution
-method. A machine-readable package inventory is useful for an SBOM, but
-`show-info` by itself is not a complete SBOM or licence/source audit.
+Add a short `README.txt` identifying the image commit and bundle layout, not a
+separate reconstruction guide. Inspect all archive member inventories, including
+local-package archives; reject private paths, credentials, escaping links and
+missing source/notice material. When selecting only part of a tar archive,
+materialize hardlinks whose targets would otherwise be omitted or renamed.
 
-## 4. Verify Python distributions separately
-
-Build Python packages in a separate clean public checkout, not the source tree
-used by legal-info. Packaging creates egg-info/build metadata. With Python 3.13+
-and the development dependencies installed:
+After review, create the single final bundle:
 
 ~~~sh
-python -m build --outdir /absolute/path/to/new-package-artifacts
-python scripts/check_package.py \
-  /absolute/path/to/new-package-artifacts/*.whl \
-  /absolute/path/to/new-package-artifacts/*.tar.gz
+tar -C "$LEGAL_STAGE" -czf \
+  "$RELEASE_DIR/satip-sources-and-licences-v$VERSION.tar.gz" .
 ~~~
 
-Use a new output directory so globs cannot pick up old versions. The checker
-compares both archives' application payloads with current source, checks licence
-metadata/notices and rejects unexpected archive paths. It extracts the sdist to a
-temporary directory, builds a wheel with isolated PEP 517 build dependencies, and
-installs each checked wheel in a fresh environment outside the checkout. It checks
-both entry points and installed file hashes with Python path overrides removed.
-Dependency/build-backend installation needs network access unless a reviewed
-package mirror is configured. Current lower-bound dependencies are not a lockfile.
+Check that every selected source archive/patch and every required notice is present,
+that the configurations belong to this candidate, and that the bundle is within
+GitHub's current per-asset size limit. Keep it available with the binary for the
+required retention period. GitHub's automatic project-source archive is not a
+substitute for this material.
 
-The Python sdist intentionally excludes tests, Buildroot, examples and appliance
-image tooling. Use the complete project source archive for contributor tests and
-image reconstruction. Both wheel and sdist carry the original MIT licence plus
-bundled third-party notices; their combined license expression is
-`MIT AND Apache-2.0`. This does not relicense original project code.
+## 5. Accept the exact image and write release notes
 
-## 5. Fresh-card acceptance and reproducibility
+Preserve the working card and private backups. Flash a separate test card with
+the exact candidate image, record its raw SHA-256 and verify the write. Check
+fresh initialization, setup, source selection, favourites/persistence, HDMI picture
+and sound, controls, Wi-Fi/browser viewing and the other included features using
+[Validation](validation.md#capability-and-acceptance-matrix) and its linked checklists.
+Arrange physical recovery and supervision before power-loss/storage-fault tests.
 
-Use the exact candidate image on a separate test card and record its SHA-256.
-Follow [first boot](buildroot-first-boot-setup.md) and the outstanding acceptance
-items in [Validation](validation.md#capability-and-acceptance-matrix):
+In-place checks speed iteration, but do not qualify a newly flashed image.
+Fixes require a new committed candidate/image and affected acceptance checks.
+Record observations and skips honestly; no declared soak or hardware sign-off
+may be inferred just from counters or successful compilation.
 
-- Automatic fresh initialization, password-free setup, lineup save and reboot persistence.
-- Ethernet and applicable Wi-Fi setup, UART/SSH recovery and disabled-access policy.
-- Physical HDMI picture/audio, HD/SD playback, keyboard/remote controls and OSD.
-- Cold-start splash, selected/fallback connector and handoff to playback.
-- Exclusive browser preview/takeover and return to HDMI.
-- Bounded service recovery, repeated switching/endurance and relevant optional
-  feature/storage scenarios, with their untested limits recorded explicitly.
+Write `$RELEASE_DIR/RELEASE_NOTES.md` with:
 
-Record hardware identities and distinguish physical observations from programmatic
-checks. In-place updates on an older installation do not qualify a fresh image.
-Failures or untested areas belong in candidate release notes.
+- Version and exact image source commit; supported hardware and current features.
+- Installation steps, the four download names and the whole-card erasure warning.
+- Compatibility restrictions, actual acceptance results and outstanding limits.
+- Backup/reflash/restore boundaries; no updater or cross-version migration promise.
+- A brief description of the single source/licence bundle and the built-in manual.
 
-For future byte-identical reproducibility, first define and pin a builder image,
-canonical paths and environment, enable/review Buildroot reproducibility support,
-set a stable `SOURCE_DATE_EPOCH`, and normalize filesystem identifiers/timestamps
-and ZIP member metadata. Then perform two independent clean builds and compare
-artifacts, investigating differences. Current input hashes, checked-hash Python
-bytecode and ZIP integrity tests do not establish that property. Document actual
-results rather than inventing requirements or promising reproducibility.
+Use this same file as the GitHub release body. Do not add a separate verification
+guide, reconstruction guide, manual, Python package, build-evidence or signature
+asset. Retain logs/qualification reports privately.
 
-## 6. Publish the versioned GitHub image release
+## 6. Generate the one SHA-256 file
 
-For `v0.1.1`, publish directly as a normal GitHub release with no draft or
-prerelease. Prepare all assets locally first. Keep the existing development build
-profile and `release=false` metadata truthful; a GitHub release is not by itself
-a claim of complete fresh-image/hardware qualification. All current features
-are tested and working within their compatibility limits. Record outstanding
-exact-image checks in the release notes.
+Finalize the notes and legal bundle **before** hashing. The checksum file covers
+these three payloads plus the extracted raw `sdcard.img`; it does not hash itself.
+On the build host, with the variables above still set:
 
-Bind every published artifact to the candidate commit and image digest. Upload
-exactly four assets:
+~~~sh
+python3 - "$RELEASE_DIR" "$VERSION" "$BUILD_ARTIFACTS/BUILD_SHA256SUMS" <<'PY'
+import hashlib
+import sys
+import zipfile
+from pathlib import Path
 
-- Versioned image ZIP, retaining its single `sdcard.img` member.
-- `SHA256SUMS` covering the three other assets and the extracted raw image.
-- `RELEASE_NOTES.md` with capabilities, hardware, qualification limits and the
-  whole-card data replacement warning; use the same text as the release body.
-- One versioned source/licence bundle with target copyleft corresponding sources,
-  applied patches, target notices, relevant build scripts/configurations, and
-  external-toolchain runtime sources/notices omitted by ordinary legal-info.
+release, version, build_sums = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
+def sha(path):
+    h = hashlib.sha256()
+    with path.open('rb') as f:
+        while block := f.read(1024 * 1024):
+            h.update(block)
+    return h.hexdigest()
 
-Keep build logs and qualification evidence privately. Do not attach separate
-Python distributions, offline manuals, build manifests/evidence, signature keys,
-signatures, verification guides or reconstruction guides to image releases.
-GitHub's automatic project-source links are additional platform-generated links,
-not replacements for the bundled third-party corresponding sources.
+raw = dict((line.split()[1], line.split()[0])
+           for line in build_sums.read_text().splitlines())['sdcard.img']
+image = 'satip-rpi4-v' + version + '.img.zip'
+with zipfile.ZipFile(release / image) as archive:
+    if archive.namelist() != ['sdcard.img']:
+        raise SystemExit('Unexpected image ZIP inventory')
+    h = hashlib.sha256()
+    with archive.open('sdcard.img') as f:
+        while block := f.read(1024 * 1024):
+            h.update(block)
+    if h.hexdigest() != raw:
+        raise SystemExit('Raw image does not match the verified build')
+payloads = [image, 'RELEASE_NOTES.md',
+            'satip-sources-and-licences-v' + version + '.tar.gz']
+lines = [sha(release / name) + '  ' + name for name in payloads]
+lines.append(raw + '  sdcard.img')
+(release / 'SHA256SUMS').write_text(chr(10).join(lines) + chr(10))
+PY
+~~~
 
-Source selection is based on the actual distributed target components and their
-licences, not every build download. Preserve GPL/LGPL/MPL corresponding sources
-and relevant local changes, all required target notices (including permissive
-components and firmware), the exact public project/Buildroot build machinery,
-and necessary generated build configuration. External glibc/GCC runtime coverage
-requires its sources, licence texts, patches and toolchain build machinery.
-Build-host tools not distributed in the image and permissive-only source archives
-need not all be published. Review alternate and package-specific licence terms;
-a name/version/upstream-link inventory alone is not complete corresponding source.
+Confirm the release directory contains exactly the four intended files. Check
+the payload hashes and ZIP/raw-image digest before upload. A full checksum-file
+check also needs the extracted image; missing listed files are not success.
+Checksums provide integrity, not publisher authentication. This layout does not
+publish a separate signature. Copy the completed release directory to the publishing
+computer if the builder does not have GitHub CLI/access; do not change its files.
 
-Checksums provide integrity, not publisher authentication; this simplified release
-layout does not publish a separate signature. Do not change `release=false` or
-claim hardware qualification just to publish files. Build-profile promotion still
-requires a separately implemented and reviewed policy/profile.
+## 7. Tag and publish directly
 
-Release automation should build from reviewed revisions, use fresh outputs,
-retain logs and legal evidence, and publish only completed candidate sets. Do not
-expose private build-host settings or device provisioning data in workflow inputs,
-logs, assets or source archives.
+On the reviewed repository/publishing computer, require working GitHub CLI
+access to `thk4711/TVClient`. Set `VERSION`, `TAG`, `COMMIT` and
+`RELEASE_DIR` to the same candidate values and the completed local asset directory.
+Ensure the version/tag is new and the reviewed commit exists on GitHub.
+
+~~~sh
+set -eu
+git tag -a "$TAG" "$COMMIT" -m "Raspberry Pi 4 image release $TAG"
+git push origin "refs/tags/$TAG"
+gh release create "$TAG" \
+  "$RELEASE_DIR/satip-rpi4-v$VERSION.img.zip" \
+  "$RELEASE_DIR/SHA256SUMS" \
+  "$RELEASE_DIR/RELEASE_NOTES.md" \
+  "$RELEASE_DIR/satip-sources-and-licences-v$VERSION.tar.gz" \
+  --repo thk4711/TVClient --verify-tag --latest \
+  --title "SAT-IP receiver $TAG — Raspberry Pi 4 image" \
+  --notes-file "$RELEASE_DIR/RELEASE_NOTES.md"
+~~~
+
+Do not pass draft/prerelease flags. List the four paths explicitly instead of
+uploading a directory wildcard that could expose temporary/private files.
+If upload fails, inspect the actual GitHub state before retrying; do not recreate
+or move the tag, remove the image or blindly overwrite an existing release.
+
+## 8. Confirm delivery and update documentation
+
+~~~sh
+gh release view "$TAG" --repo thk4711/TVClient \
+  --json url,tagName,isDraft,isPrerelease,assets
+~~~
+
+Require normal published status and exactly four uploaded assets. Compare their
+published sizes/digests with the local files. Check all public download URLs
+without authentication and download the image/checksum file to test the recipient
+path. Keep the original image digest and legal material available.
+
+Check README/manual download links and release notes match the published version.
+Update the published-image reference in this guide and the changelog if needed,
+then commit/push those documentation changes **without moving the release tag**.
+Install changed public documentation on the test Pi under `/usr/share/doc/satip`,
+with repository-relative paths, root ownership and mode 0644. Compare existing
+files first, preserve a private rollback copy and verify hashes after copying.
+Documentation-only updates need no service restart. Regenerated HTML must be
+copied with its Markdown source. Runtime changes use the normal coordinated
+[development deployment](operations.md#in-place-development-deployment).
+
+### Correcting release packaging
+
+A new image requires a new version. Ancillary asset corrections require explicit
+maintainer approval and must preserve the existing image bytes/digest and tag.
+Back up the original asset set, prepare/check/upload replacement legal material
+first, then correct notes/checksums and remove only the approved superseded assets.
+Never leave the binary available without its required source/licence material.
 
 ## Recipient verification
 
-Download the image ZIP and `SHA256SUMS` from the same GitHub release over HTTPS.
-The checksum file has entries for the ZIP, extracted `sdcard.img`, release notes
-and source/licence bundle. Check only the entries for files you downloaded, or
-extract the image and download the full asset set before checking the whole file.
-A missing listed file is not a successful full-set check. There is no separate
-signature or verification guide in the simplified release.
-
-For your own wrapper builds, the existing `SHA256SUMS` covers collected artifacts
-and `BUILD_SHA256SUMS` preserves the raw-image digest. These build manifests are
-not additional downloadable release assets.
-
-Write the extracted image using Raspberry Pi Imager's **Use custom** option and
-write verification. This replaces all card partitions and data. Use the project's
-provisioning instructions instead of Imager OS customization, then follow
-[installation](installation.md).
+The current release has one `SHA256SUMS` file with ZIP, extracted-image, notes
+and source/licence-bundle entries. Check only the entries for downloaded files,
+or download the full set and extract `sdcard.img` before a full-file check.
+The image-writing precautions are in [Installation](installation.md); no separate
+verification guide is attached to the release.

@@ -143,7 +143,7 @@ an unreviewed release.
 **Owner: release maintainer, with licensing review.**
 
 Run `legal-info` and `show-info` on the same clean source/output/configuration
-that built the candidate. Follow [the legal-source procedure](releasing.md#3-collect-third-party-licences-and-corresponding-sources).
+that built the candidate. Follow [the legal-source procedure](releasing.md#4-collect-and-assemble-one-sourcelicence-bundle).
 Review warnings and local-package archive inventories; never run this against the
 private development checkout. Resolve toolchain/runtime-libc source omissions,
 firmware redistribution conditions, vendored notices and patched copyleft sources.
