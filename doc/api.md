@@ -43,8 +43,8 @@ use **service UUIDs**, while player status and the library use **channel UUIDs**
 | `GET /api/status` | None | 200 scan/player/preview state and save acknowledgement |
 | `GET /api/telemetry` | None | 200 read-only system, network and active-tuner measurements |
 | `GET /api/channels` | None | 200 catalogue, ordered favourites, previewable services |
-| `GET /api/settings` | None | 200 `{"version":1,"osd_timeout_ms":5000,"osd_language":"en"}` (default if not saved) |
-| `PUT /api/settings` | `osd_timeout_ms`: integer 500–30000; `osd_language`: `"en"` or `"de"` | 200 saved versioned settings; persistent, applied without player restart |
+| `GET /api/settings` | None | 200 `{"version":1,"osd_timeout_ms":5000,"osd_language":"en","memory_mode":"auto"}` (default if not saved) |
+| `PUT /api/settings` | `osd_timeout_ms`: integer 500–30000; optional `osd_language`: `"en"` or `"de"`; optional `memory_mode`: `"auto"`, `"normal"` or `"low"` | 200 saved versioned settings; OSD applies live, memory mode requires player restart/reboot |
 | `GET /api/network` | None | 200 read-only DHCP mode and per-interface address state; no writable network startup preference |
 | `POST /api/refresh` | No payload required | 200 `{"found": count}`; non-tuning backend refresh |
 | `PUT /api/favourites` | `services`, `base_revision`, optional `save_id` | 200 `saved`, `save_id`, `library_revision` |
@@ -61,7 +61,7 @@ cache; there is no separate browser EPG endpoint.
 
 ## Buildroot appliance controls
 
-Older timeout-only `PUT /api/settings` requests preserve the saved language.
+Older timeout-only `PUT /api/settings` requests preserve the saved language and memory mode.
 A missing language in an existing settings file defaults to English. Invalid
 language values are rejected with 422.
 

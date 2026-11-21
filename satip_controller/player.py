@@ -14,6 +14,7 @@ from .mpv_ipc import MPVIPC, IPCError
 from .timeshift import Timeshift
 from .tuning import TuneFeedback
 from .switching import SwitchExperiments
+from .memory import playback_mode, cache_options, player_environment
 
 LOG = logging.getLogger(__name__)
 
@@ -116,6 +117,7 @@ class Player:
         self.ipc = None
         self.owned_runtime = False
         self.hwdec = "v4l2m2m-copy"
+        self.memory_mode = "normal"
         self.tv_header = None
         self.external_stream = False
         self.timeshift = Timeshift()
@@ -147,6 +149,8 @@ class Player:
 
     async def start(self):
         await self.close()
+        self.memory_mode = playback_mode(self.config.management_dir)
+        LOG.info("Playback memory profile: %s", self.memory_mode)
         self.tv_properties.clear()
         self.saved_audio.clear()
         runtime = self.config.runtime_dir
@@ -183,7 +187,7 @@ class Player:
             # mpv frame. Copy decoding does not use the drmprime video plane.
             argv += ["--drm-draw-plane=overlay", "--drm-drmprime-video-plane=primary"]
         self.process = await asyncio.create_subprocess_exec(
-            *argv, stdout=asyncio.subprocess.DEVNULL,
+            *argv, env=player_environment(self.memory_mode), stdout=asyncio.subprocess.DEVNULL,
             stderr=asyncio.subprocess.DEVNULL)
         try:
             async with asyncio.timeout(10):
@@ -256,7 +260,9 @@ class Player:
                                             self.config.runtime_dir, self.reload_buffer)
         self.audio_cache_key = (channel, self.audio_layouts, bool(self.timeshift.buffer))
         options = {**self.timeshift.options(), **LIVE_BUFFER_OPTIONS, **self.tuning.begin(),
-                   **self.switch_experiments.probe_options()}
+                   **self.switch_experiments.probe_options(), **cache_options(self.memory_mode)}
+        if self.memory_mode == "low":
+            options["demuxer-readahead-secs"] = "1"
         if self.switch_experiments.saved_audio and self.audio_cache_key in self.saved_audio:
             # mpv IDs are not MPEG-TS PIDs. Seed only a previously verified ID;
             # live selection below still runs while paused, including fallback.
@@ -272,7 +278,13 @@ class Player:
         self.ipc.begin_load()
         await self.ipc.command("set_property", "pause", True)
         options = {**self.timeshift.options(), "start": "none",
-                   "demuxer-readahead-secs": "60"}
+                   "demuxer-readahead-secs": "60",
+                   **cache_options(self.memory_mode, archive=not (
+                       self.timeshift.buffer and self.timeshift.buffer.live_reader))}
+        if self.memory_mode == "low" and self.timeshift.buffer and self.timeshift.buffer.live_reader:
+            # Return-to-live reloads use this callback too. Do not retain the
+            # archive's backward cache or long read-ahead on the raw reader.
+            options["demuxer-readahead-secs"] = "1"
         if self.audio_id is not None:
             options["aid"] = str(self.audio_id)
         await self.ipc.command("loadfile", path, "replace", -1, options)
@@ -315,6 +327,7 @@ class Player:
             "cache": "yes", "cache-pause": "yes",
             "cache-pause-initial": "yes", "cache-pause-wait": "3",
             "demuxer-readahead-secs": "20", "cache-secs": "20",
+            **cache_options(self.memory_mode),
         })
 
     async def select_audio(self, channel):

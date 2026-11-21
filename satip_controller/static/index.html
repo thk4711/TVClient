@@ -29,6 +29,7 @@
 <div id="message" role="status" aria-live="polite"></div>
 <section class="page" id="page-status" aria-labelledby="status-title">
 <div class="page-heading"><div><h1 id="status-title">Status</h1><p class="subtitle">Playback, reception and system health.</p></div><span class="badge" id="telemetry-updated">Waiting for measurements</span></div>
+<p id="playback-memory-mode" class="hint">Playback memory: waiting for player</p>
 <div class="summary-grid">
 <article class="card metric"><span class="label">Receiver activity</span><strong id="activity-value">Connecting…</strong><span id="activity-detail" class="hint">Checking services</span></article>
 <article class="card metric"><span class="label">CPU temperature</span><strong id="temperature-value">—</strong><span id="cpu-value" class="hint">Waiting for a sample</span></article>
@@ -165,8 +166,11 @@
 <p id="device-maintenance-message" role="status" aria-live="polite"></p>
 </article>
 </div>
-<article class="card" id="osd-settings-card"><h2>TV on-screen display</h2>
+<article class="card" id="osd-settings-card"><h2>TV playback and on-screen display</h2>
 <form id="osd-settings">
+<label for="memory-mode">Memory mode</label>
+<select id="memory-mode" required disabled><option value="auto">Auto (low memory on 1 GB devices)</option><option value="normal">Normal</option><option value="low">Low memory</option></select>
+<p>Low memory uses smaller playback caches without reducing picture quality or disabling features. Save, then restart the TV player or receiver to apply a mode change. Archive seeking may be slower.</p>
 <label for="osd-language">Language</label>
 <select id="osd-language" required disabled><option value="en">English</option><option value="de">Deutsch</option></select>
 <label for="osd-timeout">Bottom bar timeout (seconds)</label>

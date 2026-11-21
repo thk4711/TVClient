@@ -41,6 +41,18 @@ in-flight input block (at most 64 KiB), independent of its queue. Overflow remai
 an explicit capture failure, never silent byte dropping or unlimited buffering.
 The raw preroll, socket buffers, mpv caches and RAM segments have separate costs.
 
+Low-memory playback leaves the 20-second/64 MiB RAM segment policy unchanged.
+It limits raw-live mpv packet memory to 16 MiB and disables backward retention
+for that reader only. Archive readers retain a seekable cache with 64 MiB forward
+and 8 MiB backward limits, versus normal mode's 64/32 MiB limits. Cache misses
+can therefore reload the archive reader more often, but do not retune the source
+or shorten USB history. The profile is selected when mpv starts; changing browser
+Settings requires a player restart or reboot.
+The forward archive limit deliberately stays at 64 MiB: exact seeks preload
+15 seconds before the target, and a 24 MiB trial could not reach burst-seek
+targets on high-bitrate HD. Return-to-live reloads restore the 16/0 MiB raw-reader
+limits and one-second read-ahead rather than retaining archive settings.
+
 ## Playback controls
 
 User bindings are listed in [Playback controls](timeshift.md#playback-controls).

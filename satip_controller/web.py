@@ -23,7 +23,7 @@ from .scan import Manager, ConcurrentEdit
 from .preview import Preview, PreviewError
 from .state import read_json, runtime_path, library_revision
 from .telemetry import Telemetry
-from .settings import load_settings, settings_path
+from .settings import load_settings, settings_path, DEFAULT_MEMORY_MODE
 from .youtube import preferences as youtube_preferences, preferences_path as youtube_preferences_path, public_status as youtube_status
 from .state import JSONWriter
 
@@ -31,6 +31,7 @@ from .state import JSONWriter
 class OSDSettings(StrictRequest):
     osd_timeout_ms: int = Field(ge=500, le=30000)
     osd_language: Literal["en", "de"] = "en"
+    memory_mode: Literal["auto", "normal", "low"] = DEFAULT_MEMORY_MODE
 
 
 class YouTubeRequest(StrictRequest):
@@ -199,10 +200,13 @@ def create_app(config, backend=None, *, hosts_provider=None, appliance=False, au
             # Serialize read/merge/write so older timeout-only clients preserve
             # the selected language, even alongside another settings save.
             async with settings_lock:
+                current = load_settings(manager.shared)
                 language = (payload.osd_language if "osd_language" in payload.model_fields_set
-                            else load_settings(manager.shared)["osd_language"])
+                            else current["osd_language"])
+                memory_mode = (payload.memory_mode if "memory_mode" in payload.model_fields_set
+                               else current["memory_mode"])
                 data = {"version": 1, "osd_timeout_ms": payload.osd_timeout_ms,
-                        "osd_language": language}
+                        "osd_language": language, "memory_mode": memory_mode}
                 await settings_writer.write(settings_path(manager.shared), data, 0o640)
         except (OSError, ValueError):
             raise HTTPException(503, "Cannot save receiver settings") from None

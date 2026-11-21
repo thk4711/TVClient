@@ -399,9 +399,15 @@ When a protected receiver asks you to confirm maintenance or restore, use the **
 
 ### On-screen language and banner duration
 
-Under **TV on-screen display**, choose **English** or **Deutsch**, then **Save settings**. This changes TV menus and startup messages, not the language of broadcast titles/descriptions or audio. The browser interface and this manual are English.
+Under **TV playback and on-screen display**, choose **English** or **Deutsch**, then **Save settings**. This changes TV menus and startup messages, not the language of broadcast titles/descriptions or audio. The browser interface and this manual are English.
 
 Set **Bottom bar timeout (seconds)** to 0.5–30 seconds and save. This affects temporary channel and volume bars, not the favourites list or programme-details panel. Those remain open until you close them.
+
+### Memory mode
+
+Fresh images default to **Auto**: a 1 GB Pi automatically uses low-memory playback after setup, while larger-memory models use Normal. You do not need to change this setting during first setup.
+
+**Normal** preserves existing buffers; **Low memory** forces smaller buffers on any Pi. Save, then choose **Restart TV playback** or reboot to apply a change. Saved choices survive restarts and configuration backup/restore. Status shows the effective playback mode. Low memory keeps the same picture quality and features, but archive seeking may be slower and network buffering is smaller. Actual 1 GB hardware still needs qualification; see [Memory mode details](device-settings.md#tv-playback-and-on-screen-display).
 
 ## Backups
 

@@ -39,6 +39,10 @@ LAN discovery, browser bouquet import and separate source lineups.
 - Set the receiver name, timezone, Wi-Fi, passwords, and on-screen display
   timeout and language (English or German) through the browser settings.
   English is the image default, including the startup screen.
+- Configurable [low-memory playback](doc/device-settings.md#tv-playback-and-on-screen-display)
+  targets a 1 GB Pi 4 with smaller caches, without disabling features or reducing
+  picture quality. Fresh images default to Auto, selecting low-memory playback
+  automatically on a 1 GB Pi. Actual 1 GB hardware qualification remains outstanding.
 - Download and [restore channel-only backups](doc/device-settings.md#channel-backup)
   for available channels and favourite order, without changing device settings.
   SAT-IP channel backups also restore after reflashing, with a first-boot option

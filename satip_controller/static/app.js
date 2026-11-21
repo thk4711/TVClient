@@ -49,14 +49,15 @@
     async function loadSettings() {
         if (settingsPending) return;
         settingsPending = true;
-        byId('osd-language').disabled = byId('osd-timeout').disabled = byId('save-settings').disabled = true;
+        byId('memory-mode').disabled = byId('osd-language').disabled = byId('osd-timeout').disabled = byId('save-settings').disabled = true;
         put('settings-status', 'Loading settings…');
         try {
             const data = await api('/api/settings');
             byId('osd-timeout').value = data.osd_timeout_ms / 1000;
             byId('osd-language').value = data.osd_language || 'en';
+            byId('memory-mode').value = data.memory_mode || 'auto';
             if (window.loadDeviceSettings) void window.loadDeviceSettings(data.device_settings === true);
-            byId('osd-language').disabled = byId('osd-timeout').disabled = byId('save-settings').disabled = false;
+            byId('memory-mode').disabled = byId('osd-language').disabled = byId('osd-timeout').disabled = byId('save-settings').disabled = false;
             put('settings-status', '');
         } catch (_) {
             put('settings-status', 'Cannot load settings. Reopen this page to retry.');
@@ -67,18 +68,19 @@
         if (settingsPending || !byId('osd-settings').reportValidity()) return;
         settingsPending = true;
         const timeout = Math.round(Number(byId('osd-timeout').value) * 1000);
-        byId('osd-language').disabled = byId('osd-timeout').disabled = byId('save-settings').disabled = true;
+        byId('memory-mode').disabled = byId('osd-language').disabled = byId('osd-timeout').disabled = byId('save-settings').disabled = true;
         put('settings-status', 'Saving settings…');
         try {
-            const data = await api('/api/settings', 'PUT', {osd_timeout_ms: timeout, osd_language: byId('osd-language').value});
+            const data = await api('/api/settings', 'PUT', {osd_timeout_ms: timeout, osd_language: byId('osd-language').value, memory_mode: byId('memory-mode').value});
             byId('osd-timeout').value = data.osd_timeout_ms / 1000;
             byId('osd-language').value = data.osd_language || 'en';
+            byId('memory-mode').value = data.memory_mode || 'auto';
             put('settings-status', 'Saved.');
         } catch (_) {
             put('settings-status', 'Could not confirm save. Reopen this page to check before retrying.');
         } finally {
             settingsPending = false;
-            byId('osd-language').disabled = byId('osd-timeout').disabled = byId('save-settings').disabled = false;
+            byId('memory-mode').disabled = byId('osd-language').disabled = byId('osd-timeout').disabled = byId('save-settings').disabled = false;
         }
     };
     window.navigateReceiver = name => {
@@ -143,6 +145,7 @@
     window.receiverStatus = data => {
         put('connection-state', 'Connected');
         const player = data.player || {}, scan = data.scan || {};
+        put('playback-memory-mode', player.memory_mode === 'low' ? 'Playback memory: Low memory' : player.memory_mode === 'normal' ? 'Playback memory: Normal' : 'Playback memory: waiting for player');
         const active = ['starting', 'ready'].includes(previewState.state);
         const activity = recovering ? 'Recovery needed' : busy ? 'Channel search' : active ? 'Browser streaming' : player.error ? 'Playback unavailable' : player.playing ? (player.timeshift?.paused ? 'TV paused' : player.timeshift?.behind_live_seconds > 5 ? 'Time-shifted TV' : 'Watching TV') : player.loading ? 'Changing channel' : 'Idle';
         put('activity-value', activity);

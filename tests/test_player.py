@@ -176,6 +176,50 @@ class PlayerTests(Fixture,unittest.IsolatedAsyncioTestCase):
         self.assertEqual(options['cache-pause-wait'], '3')
         self.assertEqual(options['demuxer-readahead-secs'], '20')
 
+    async def test_low_memory_limits_are_file_local_and_archive_retains_seeking(self):
+        self.real.memory_mode = 'low'
+        self.real.stop_stream = AsyncMock()
+        await self.real.load(Channel.parse(self.data['channels'][0]))
+        live = self.real.ipc.command.call_args.args[-1]
+        self.assertEqual(live['demuxer-max-bytes'], '16MiB')
+        self.assertEqual(live['demuxer-max-back-bytes'], '0')
+        self.assertEqual(live['demuxer-seekable-cache'], 'no')
+        self.assertEqual(live['cache-pause-wait'], '1')
+        self.real.select_audio = AsyncMock(return_value=True)
+        await self.real.reload_buffer('http://127.0.0.1/reader.ts', 0, True)
+        archive = self.real.ipc.command.call_args_list[-2].args[-1]
+        self.assertEqual(archive['demuxer-max-bytes'], '64MiB')
+        self.assertEqual(archive['demuxer-max-back-bytes'], '8MiB')
+        self.assertEqual(archive['demuxer-seekable-cache'], 'yes')
+        await self.real.load_youtube('http://127.0.0.1:12345/' + 'a' * 48 + '/video', None)
+        youtube = self.real.ipc.command.call_args.args[-1]
+        self.assertEqual(youtube['demuxer-max-bytes'], '16MiB')
+        self.assertEqual(youtube['cache-pause-wait'], '3')
+        self.assertFalse(any(c.args[0] == 'set_property' and c.args[1].startswith('demuxer-')
+                             for c in self.real.ipc.command.call_args_list))
+
+    async def test_low_memory_start_sets_allocator_only_for_owned_mpv(self):
+        atomic_json(self.config.management_dir / 'settings.json',
+                    {'version': 1, 'osd_timeout_ms': 5000, 'memory_mode': 'low'})
+        self.real.close = AsyncMock()
+        with patch('satip_controller.player.asyncio.create_subprocess_exec',
+                   AsyncMock(return_value=self.real.process)) as spawn, \
+                patch('satip_controller.player.MPVIPC.connect', AsyncMock(return_value=self.real.ipc)):
+            await self.real.start()
+        self.assertEqual(self.real.memory_mode, 'low')
+        self.assertEqual(spawn.call_args.kwargs['env']['MALLOC_ARENA_MAX'], '2')
+
+    async def test_low_memory_return_to_live_restores_raw_cache_policy(self):
+        self.real.memory_mode = 'low'
+        self.real.timeshift.buffer = Mock(live_reader=True)
+        self.real.select_audio = AsyncMock(return_value=True)
+        await self.real.reload_buffer('http://127.0.0.1/reader.ts', 0, False)
+        options = self.real.ipc.command.call_args_list[-2].args[-1]
+        self.assertEqual(options['demuxer-max-bytes'], '16MiB')
+        self.assertEqual(options['demuxer-max-back-bytes'], '0')
+        self.assertEqual(options['demuxer-seekable-cache'], 'no')
+        self.assertEqual(options['demuxer-readahead-secs'], '1')
+
     async def test_probe_limits_do_not_leak_into_reader_handover(self):
         self.real.switch_experiments = SwitchExperiments(bounded_probe=True)
         self.real.current_channel = Channel.parse(self.data['channels'][0])

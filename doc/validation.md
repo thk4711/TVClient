@@ -17,6 +17,14 @@ themselves constitute a complete physical acceptance sign-off.
 
 ## Evidence levels
 
+The configurable low-memory profile has hardware qualification pending. Its cache/allocator policy
+does not itself qualify a 1 GB Pi. Validation must distinguish unrestricted
+4 GB tests, a boot-capped 4 GB device, and actual 1 GB hardware. Repeat HD
+720p/1080i, MPEG-2 SD, channel switching, USB pause/resume/seek, browser HD/SD,
+YouTube, scan/import, backup and recovery checks with minimum available RAM,
+peak process PSS, CMA usage, OOM events and overnight growth recorded. Physical
+picture/sound acceptance remains separate. See [low-memory operation](operations.md#low-memory-playback).
+
 - **Automated tests:** isolated unit, fake backend/input, IPC, API and UI behavior.
 - **Build/offline checks:** configuration, compiled features, hashes, credential
   policy and image contents. A verified artifact still needs hardware acceptance.

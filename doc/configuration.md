@@ -244,7 +244,7 @@ to the OSD and native startup renderer; the early boot monitor reads the same
 persistent settings once available. The renderer starts in English.
 
 For the user-facing control and range, see
-[Device settings](device-settings.md#tv-on-screen-display). The player reads
+[Device settings](device-settings.md#tv-playback-and-on-screen-display). The player reads
 updates during its normal management polling, without retuning or restarting.
 Changes apply to the next channel/loading/programme or volume bar; an already
 visible bar keeps its deadline. Persistent menus/details do not expire. With no
@@ -252,6 +252,11 @@ saved file, legacy defaults remain: five seconds for programmes and `osd_ms` for
 ordinary/volume messages. Invalid saved data retains the last valid player preferences. Language changes
 refresh open menus/details and programme banners without resetting their state
 or extending the banner deadline. Other transient messages update when next shown.
+
+The same version-1 file optionally stores `memory_mode`: `auto` (default for
+legacy/missing files), `normal`, or `low`. Unlike OSD, this mode is selected when
+mpv starts and requires a player restart/reboot. Auto uses MemTotal, not available
+RAM. See [memory limits and boot-capped testing](operations.md#low-memory-playback).
 
 ## Saved state and fixed policies
 

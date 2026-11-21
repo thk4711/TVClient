@@ -118,6 +118,60 @@ Read [service lifecycle](buildroot-services-persistence.md) and
 [automatic recovery](recovery.md) for cleanup deadlines and failure handling.
 Never remove generation, lease or rollback markers to bypass a refusal.
 
+## Low-memory playback
+
+Use Settings → **TV playback and on-screen display** → **Memory mode**. Auto
+selects low memory from Linux MemTotal (at most 1.25 GiB); Normal and Low memory
+are explicit overrides. The saved `memory_mode` (`auto`, `normal`, `low`) lives
+alongside OSD preferences in `/data/store/management/settings.json`. Old files
+default to Auto; timeout/language-only API clients preserve the saved mode.
+Restart TV playback or reboot after saving; the running effective mode is
+published in player `status.json` and browser Status. OSD changes still apply live.
+
+Low memory sets mpv forward/backward packet limits to 16/0 MiB for raw live TV
+and YouTube, and 64/8 MiB for archive readers. Only archive readers retain
+seekable caches. The owned mpv receives `MALLOC_ARENA_MAX=2` and
+`MALLOC_TRIM_THRESHOLD_=131072` before exec to reduce glibc high-water retention.
+Normal mode leaves launch environment and file-local buffering unchanged.
+No feature, decoder, filter, audio policy or HDMI resolution is removed.
+USB RAM segments keep their existing 64 MiB/20-second limit.
+
+This is an application-only update: copy matching memory/settings/player/
+controller/web modules, static UI and public documentation, with reviewed
+rollback copies and player/web supervisor stop/start. It requires no new image,
+network restart or boot edit. Reload the device helper as well: its backup
+validator imports the shared settings schema. The new module is included in the
+reviewed image input inventory. Preserve unrelated device/repository updates.
+
+### Testing a 1 GB target
+
+First compare Normal and Low memory after cold mpv starts and after repeated
+switching/USB seeks. Record `/proc/meminfo`, process `smaps_rollup` PSS, mpv
+`demuxer-cache-state`, CMA usage, advancing audio/video and kernel OOM events.
+Do not sum RSS and CMA as if they were disjoint allocations. The CMA pool is
+reusable; reducing it changes the allocation balance, not simply free RAM.
+
+A 4 GB Pi can provide a boot-capped approximation: privately back up the exact
+`/boot/config.txt` and `cmdline.txt`, arrange SSH/card recovery, then test a
+firmware `total_mem=1024` override and verify the actual Linux MemTotal after
+reboot. Keep this cap **out of normal image defaults**. Stop if boot or playback
+is unhealthy and restore only the reviewed boot edits. A kernel command-line
+`mem=1024M` cap is not assumed equivalent to a real 1 GB board.
+
+If contiguous video allocation becomes a blocker, separately test
+`dtoverlay=vc4-kms-v3d,cma-256` in place of the current plain VC4 overlay, with
+reboot and hardware-decoder verification. This parameter exists in the installed
+overlay. Do not automatically lower CMA just by selecting the software profile.
+No zram or SD swap is enabled by memory mode; zram is a possible later fallback
+if allocation reductions alone do not provide enough headroom.
+
+Qualify 720p/1080i H.264, MPEG-2 SD, repeated switching, USB pause/resume/seek,
+browser HD/SD and return to HDMI, YouTube, scans/imports, backups and recovery.
+Run an overnight soak and check stable memory, OOM-free operation and physical
+picture/sound. If further reductions are needed, shorten the USB RAM prebuffer
+or disable time shifting before lowering HDMI resolution or removing recovery.
+Actual 1 GB hardware acceptance remains separate from a capped 4 GB test.
+
 ## Updates
 
 For an in-place development update:

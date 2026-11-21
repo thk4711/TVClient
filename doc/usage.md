@@ -46,7 +46,7 @@ through HDMI-CEC is not supported. Favourite and volume settings restore at star
 The lower channel banner shows the current/next programme, scheduled times,
 remaining time and progress when information is available. Channel and volume
 bars show the local date/time. Change banner duration and English/German language
-in [TV on-screen display settings](device-settings.md#tv-on-screen-display).
+in [TV playback and on-screen display settings](device-settings.md#tv-playback-and-on-screen-display).
 
 The channel banner also shows the selected audio: stereo, surround, or surround
 converted to stereo. It appears when audio is ready. Broadcast programme titles,

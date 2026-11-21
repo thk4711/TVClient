@@ -33,7 +33,7 @@ class WebTests(Fixture, unittest.TestCase):
         from stat import S_IMODE
         self.assertEqual(self.client.get('/api/settings').status_code, 401)
         self.assertEqual(self.client.get('/api/settings', auth=self.auth).json(),
-                         {'version': 1, 'osd_timeout_ms': 5000, 'osd_language': 'en'})
+                         {'version': 1, 'osd_timeout_ms': 5000, 'osd_language': 'en', 'memory_mode': 'auto'})
         self.assertEqual(self.client.put('/api/settings', auth=self.auth,
                          json={'osd_timeout_ms': 8000}).status_code, 403)
         headers = {'x-satip-action': '1'}

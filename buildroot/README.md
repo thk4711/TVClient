@@ -20,6 +20,14 @@ data-preserving firmware update. See [validation](../doc/validation.md).
 - SAT-IP client and IPTV inputs for [Enigma2 reception](../doc/enigma2.md);
   Tvheadend SAT-IP server and descrambling remain disabled.
 - No embedded credentials, SSH identity, private network settings, or channel library.
+- Playback memory mode defaults to Auto; usable RAM at most 1.25 GiB selects
+  reduced playback caches. Normal preserves current behavior. The setting is
+  persisted through browser Settings, not baked into a separate image. This
+  does not change firmware CMA, enable swap or cap RAM; see the
+  [1 GB test procedure](../doc/operations.md#low-memory-playback).
+  A fresh image needs no saved settings file or provisioning override to select
+  Auto: first playback automatically uses the installed default. Existing saved
+  modes and modes restored from configuration backups are preserved.
 
 [First boot](../doc/buildroot-first-boot-setup.md) explains setup and preferences;
 [services/data](../doc/buildroot-services-persistence.md) explains lifecycle,

@@ -87,7 +87,7 @@ BUILD_MODULES = {
     "satip_controller": """
         __init__ __main__ astra audio backend channels config controller coordination
         diagnostics drm enigma2 epg font_metrics http i18n input lifecycle mpv_ipc osd
-        performance player preview recovery relay_worker rolling scan settings splash state switching telemetry timeshift
+        memory performance player preview recovery relay_worker rolling scan settings splash state switching telemetry timeshift
         tuning web youtube manual
     """.split(),
     "satip_appliance": """

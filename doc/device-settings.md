@@ -96,7 +96,30 @@ paused. Channel changes/restarts discard history. This is not recording. Safe
 removal prevents immediate remount until reconnection or explicit browser mounting.
 Do not unplug after a failed unmount or use other disk tools during these operations.
 
-## TV on-screen display
+## TV playback and on-screen display
+
+**Memory mode** selects playback cache and allocator limits:
+
+A freshly flashed image starts in **Auto**, including the first TV playback
+after setup; no manual selection is needed. Saving an explicit Normal or Low
+memory choice overrides Auto across restarts. Restoring a configuration backup
+with a saved mode restores that choice rather than resetting it to Auto.
+
+- **Auto** (default): low memory when Linux reports at most 1.25 GiB total RAM,
+  normal otherwise. This covers the usable RAM of a 1 GB Pi without using
+  fluctuating free-memory measurements.
+- **Normal**: existing playback buffering, including on smaller devices.
+- **Low memory**: smaller live/YouTube caches and a smaller archive seek cache.
+
+Select **Save settings**, then **Restart TV playback** or reboot to apply a mode
+change. Status shows the running player's effective mode; saving alone does not
+interrupt TV. The setting survives reboot and configuration backup/restore.
+Low memory does not reduce HDMI resolution, disable hardware decoding, remove
+surround audio or disable USB time shifting, EPG, browser viewing or YouTube.
+Archive seeks may need more reader reloads; internet/network buffering is smaller.
+Hardware qualification of this memory profile on an actual 1 GB board remains
+pending. See [hardware limits](compatibility.md) and the
+[administrator test procedure](operations.md#low-memory-playback).
 
 **Language** selects **English** or **Deutsch** for TV menus, programme-information
 labels, playback messages, time-shift feedback, YouTube overlays, and the HDMI
@@ -268,6 +291,9 @@ archives, migrate incompatible backend versions, or restore a whole SD card.
 After reflashing a compatible image, complete first-boot setup before using
 Settings to restore. The configured SAT-IP server and selected input/USB hardware
 must still be available; copying settings does not reassign physical tuners.
+Backups containing the new `memory_mode` preference require software that
+understands that field; older images may reject them. This is not a promise of
+backward backup migration. Channel-only backups do not carry memory mode.
 
 A private pre-restore configuration is retained on the receiver for recovery.
 Interrupted activation before the commit rolls back at boot; committed activation

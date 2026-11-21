@@ -24,7 +24,7 @@ class LanguageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             self.assertEqual(load_settings(directory)['osd_language'], 'en')
             legacy = {'version': 1, 'osd_timeout_ms': 8000}
-            self.assertEqual(validate_settings(legacy), {**legacy, 'osd_language': 'en'})
+            self.assertEqual(validate_settings(legacy), {**legacy, 'osd_language': 'en', 'memory_mode': 'auto'})
             self.assertNotIn('osd_language', legacy)
             for language in (None, '', 'EN', 'fr', True, 1, [], {}, 'de\nSTOP'):
                 with self.subTest(language=language), self.assertRaises(ValueError):

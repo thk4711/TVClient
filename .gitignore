@@ -10,6 +10,7 @@ credentials.json
 # summaries are eligible for versioning; none are image inputs or current guides.
 validation/records/*
 !validation/records/timeshift-seeking-2026-11-20.md
+!validation/records/2026-11-21-low-memory.md
 # Private deployment tooling and provisioning helpers.
 deploy/
 scripts/build-image.ini

@@ -10,7 +10,7 @@ function fixture(failLoad = false) {
             replaceChildren() {}, reportValidity() { return true; }});
     }
     const calls = [];
-    let saved = 5000, language = 'en';
+    let saved = 5000, language = 'en', memory = 'auto';
     const window = {addEventListener() {}, scrollTo() {}};
     const context = vm.createContext({window, document: {
         getElementById: id => { assert.ok(nodes.has(id), id); return nodes.get(id); },
@@ -21,8 +21,8 @@ function fixture(failLoad = false) {
         api: async (path, method = 'GET', data) => {
             calls.push({path, method, data});
             if (failLoad) throw Error('offline');
-            if (method === 'PUT') { saved = data.osd_timeout_ms; language = data.osd_language; }
-            return {version: 1, osd_timeout_ms: saved, osd_language: language};
+            if (method === 'PUT') { saved = data.osd_timeout_ms; language = data.osd_language; memory = data.memory_mode; }
+            return {version: 1, osd_timeout_ms: saved, osd_language: language, memory_mode: memory};
         }
     });
     vm.runInContext(fs.readFileSync('satip_controller/static/app.js', 'utf8'), context);
@@ -36,12 +36,17 @@ test('settings navigation loads seconds and saves milliseconds without player ac
     assert.equal(f.nodes.get('page-status').hidden, true);
     assert.equal(f.nodes.get('osd-timeout').value, 5);
     assert.equal(f.nodes.get('osd-language').value, 'en');
+    assert.equal(f.nodes.get('memory-mode').value, 'auto');
+    f.nodes.get('memory-mode').value = 'low';
     f.nodes.get('osd-language').value = 'de';
     f.nodes.get('osd-timeout').value = '8.5';
     await f.nodes.get('osd-settings').onsubmit({preventDefault() {}});
     assert.equal(f.calls.at(-1).method, 'PUT');
     assert.equal(f.calls.at(-1).data.osd_timeout_ms, 8500);
     assert.equal(f.calls.at(-1).data.osd_language, 'de');
+    assert.equal(f.calls.at(-1).data.memory_mode, 'low');
+    assert.equal(f.nodes.get('memory-mode').value, 'low');
+    assert.equal(f.nodes.get('memory-mode').disabled, false);
     assert.equal(f.nodes.get('osd-language').value, 'de');
     assert.equal(f.nodes.get('osd-language').disabled, false);
     assert.match(f.nodes.get('settings-status').textContent, /Saved/);
@@ -69,6 +74,7 @@ test('failed settings load keeps the save control disabled', async () => {
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(f.nodes.get('save-settings').disabled, true);
     assert.equal(f.nodes.get('osd-language').disabled, true);
+    assert.equal(f.nodes.get('memory-mode').disabled, true);
     assert.match(f.nodes.get('settings-status').textContent, /Cannot load/);
 });
 

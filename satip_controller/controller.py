@@ -496,6 +496,8 @@ class Controller:
                   "state_error": self.state.error}
         if hasattr(self.player, "timeshift"):
             status["timeshift"] = self.player.timeshift.status()
+        if hasattr(self.player, "memory_mode"):
+            status["memory_mode"] = self.player.memory_mode
         if youtube_active:
             status["source"] = "youtube"
         if status != self.last_status:

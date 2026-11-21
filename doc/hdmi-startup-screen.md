@@ -7,7 +7,7 @@
 The Buildroot image displays a dark background, SAT-IP logo, reception icon and
 progress bar while the receiver starts. Messages default to English.
 Choose English or Deutsch in
-[Settings → TV on-screen display](device-settings.md#tv-on-screen-display) for
+[Settings → TV playback and on-screen display](device-settings.md#tv-playback-and-on-screen-display) for
 both the startup screen and TV overlays. The early screen uses English until
 the saved language is readable, then follows that choice through setup, loading,
 and error states. The player uses the same language after the HDMI handoff.

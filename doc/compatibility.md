@@ -8,7 +8,7 @@
 
 | Item | Requirement or recommendation |
 |---|---|
-| Computer | Raspberry Pi 4 Model B. The current development device has 4 GB RAM; smaller-memory variants do not have a published qualification result. Pi 3, Pi 5 and other boards are not supported by this image profile. |
+| Computer | Raspberry Pi 4 Model B. The current development device has 4 GB RAM. A configurable low-memory playback profile targets the 1 GB variant, but actual 1 GB hardware does not yet have a published qualification result. Pi 3, Pi 5 and other boards are not supported by this image profile. |
 | Power | A reliable Pi 4 USB-C supply rated 5.1 V / 3 A, such as the official Pi 4 supply. USB disks also need adequate power; use their own supply where required. |
 | microSD | The card's usable byte capacity must exceed the extracted image size. An 8 GB or larger reputable card is recommended, not a measured hardware minimum. Larger cards do not automatically enlarge the image's data partition. |
 | Cooling | A ventilated case and adequate cooling for sustained playback. No exact case/ambient-temperature combination has a published thermal qualification; check temperature and throttling in Status. |

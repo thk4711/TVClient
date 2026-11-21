@@ -75,6 +75,18 @@ class BackupTests(unittest.TestCase):
         self.assertEqual((stage / "identity/authorized_keys").read_bytes(), b"")
         self.assertNotIn("root_password=", (stage / "identity/development.txt").read_text())
 
+    def test_memory_mode_round_trip_and_validation(self):
+        settings = {'version': 1, 'osd_timeout_ms': 5000, 'osd_language': 'de',
+                    'memory_mode': 'low'}
+        self.files['management/settings.json'] = json.dumps(settings).encode()
+        backup.write_archive(self.archive, self.files)
+        stage, _ = self.unpack()
+        backup.validate_stage(stage, self.device)
+        self.assertEqual(read_json(stage / 'management/settings.json'), settings)
+        atomic_json(stage / 'management/settings.json', {**settings, 'memory_mode': 'invalid'})
+        with self.assertRaises(ValueError):
+            backup.validate_stage(stage, self.device)
+
     def test_packed_backend_records_and_decompression_bounds(self):
         import zlib
         # Original synthetic binary2 fields: a map with a string and a bool.
