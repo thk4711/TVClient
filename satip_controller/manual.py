@@ -17,6 +17,7 @@ GUIDES = """
     provisioning recovery reference-setup releasing image-release-plan security timeshift troubleshooting
     tvheadend usage validation youtube
     first-boot-validation timeshift-validation user-manual infrared
+    compatibility infrared-administration access-recovery
 """.split()
 
 

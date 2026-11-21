@@ -8,6 +8,10 @@ for the complete operating procedure.
 
 ## Scope and prerequisites
 
+The [compatibility reference](compatibility.md#television-sources-and-formats)
+defines supported source access and channel formats. The steps below describe
+how to discover, import and activate a compatible source.
+
 An Enigma2 receiver supplies channels it has already tuned and organised into
 bouquets (channel groups). The Pi plays its network streams. No preliminary
 SAT-IP scan is required; select Enigma2 directly during first setup.

@@ -76,10 +76,11 @@ reception, playback, control and recovery features reliably in that setup. The
 image profile is still a **development image**: there is no automatic firmware
 update mechanism, and a full fresh-card/hardware qualification matrix is not yet
 complete. Deploy it on a trusted LAN. See [validation limits](doc/validation.md).
-The [first image release plan](doc/image-release-plan.md) describes the work required
-to publish a downloadable image and qualify it before adding features.
+The [image release plan](doc/image-release-plan.md) tracks qualification gates
+for downloadable images; publication alone does not establish hardware acceptance.
 
-You need:
+Check the [hardware and compatibility reference](doc/compatibility.md) for power,
+card capacity, cooling and tested-control limits before buying parts. You need:
 
 - A Raspberry Pi 4, power supply, and an SD card with the appliance image.
 - A TV or AV receiver connected over HDMI.
@@ -109,18 +110,13 @@ See [boot preferences](doc/provisioning.md#allowlisted-preferences).
 
 ## Supported TV and viewing modes
 
-The receiver supports free-to-air HD and SD channels using H.264 or MPEG-2, with
-German main audio. First-boot channel setup targets Astra 19.2°E.
+The receiver targets free-to-air HD/SD television with German main audio.
+HDMI TV, browser Live TV and channel scan/import are exclusive; configured
+physical controls can take back control from browser viewing.
 
-HDMI viewing, browser viewing, and channel searches use the tuner exclusively;
-you cannot watch on HDMI and in a browser at the same time. Stopping browser
-viewing returns control to HDMI; the physical keyboard or remote can also take
-back control.
-
-UHD/HEVC channels, encrypted channels, and recording are not supported.
-USB time shifting lets you pause and seek HDMI television using a connected drive;
-history is temporary, not a permanent recording. YouTube reception supports compatible public H.264/AAC
-videos up to 720p. See the linked feature guides for details.
+See [Hardware and compatibility](doc/compatibility.md) for the canonical
+source, format, control, USB time-shift and YouTube limits. UHD/HEVC,
+encrypted television and permanent recording are not supported.
 
 ## Documentation
 
@@ -130,12 +126,13 @@ internals and acceptance procedures are separate developer/administrator guides.
 | Task | Guide |
 |---|---|
 | Complete illustrated setup and operating manual | [User manual](doc/user-manual.md) · [Printable HTML](doc/user-manual.html) |
+| Choose hardware and check supported capabilities | [Hardware and compatibility](doc/compatibility.md) |
 | Set up the receiver | [First boot](doc/buildroot-first-boot-setup.md) |
 | Watch TV and manage channels | [Usage](doc/usage.md) |
 | Change any browser setting | [Device settings](doc/device-settings.md) |
 | Pause and seek live TV | [USB time shifting](doc/timeshift.md) |
 | Play YouTube from a phone | [YouTube TV code](doc/youtube.md) |
-| Diagnose a problem | [Troubleshooting](doc/troubleshooting.md) |
+| Diagnose a problem | [Basic troubleshooting](doc/user-manual.md#troubleshooting) |
 | Build an image | [Buildroot image guide](buildroot/README.md) |
 | Develop or contribute | [Development and contributing](doc/development.md) |
 

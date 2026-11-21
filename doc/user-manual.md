@@ -53,11 +53,13 @@ The Pi receives television over your home network and sends picture and sound to
 
 Both sources need free tuner capacity. Keep the source powered and reachable. Enigma2 viewing or recordings can compete for tuners; deep standby usually disables streaming. Importing channels does not change the channel shown on the Enigma2 box.
 
-Both sources support genuinely free-to-air HD/SD channels using H.264 or MPEG-2 and supported German main audio. Encrypted subscription channels, UHD/HEVC, radio and permanent recording are not supported.
+Both sources support genuinely free-to-air HD/SD television with German main audio. Check the [supported formats and source limits](compatibility.md#television-sources-and-formats) before choosing channels.
 
 > **One viewing activity at a time:** Watching in a browser pauses the Pi's HDMI television. A channel scan or bouquet import also pauses Pi viewing. Stop or finish that activity to return to the TV.
 
 ### What you need
+
+Check the [hardware and compatibility reference](compatibility.md) before buying parts. It distinguishes requirements, recommendations and tested hardware; the card must fit the extracted image, not merely its ZIP.
 
 - A Raspberry Pi 4, a suitable USB-C power supply, a ventilated case and a microSD card large enough for the appliance image.
 - The project's appliance SD-card image, normally **sdcard.img**. It is not a standard Raspberry Pi OS image. If you need to create the image yourself, follow the [Buildroot image guide](../buildroot/README.md).
@@ -282,7 +284,7 @@ No boot-file change is needed when you use GPIO23 with this appliance image. If 
 
 Check batteries, line of sight, GPIO seating and the receiver's pinout first. Use a USB keyboard to complete setup while checking the IR path. Seeing Infrared receiver connected to GPIO in setup confirms the input device exists; **Button received** confirms a recognised button press.
 
-The packaged Apple keymap covers the tested remote ID. Another A1294 may send a different ID and need one-time keymap learning. The [infrared guide](infrared.md#learn-another-apple-remote-id) gives the self-service procedure. Do not change live wiring or reset the channel setup to fix an IR problem.
+The packaged Apple keymap covers remote ID **0xaa**. Another A1294 may send a different ID. There is currently no browser-guided ID learning; use a USB keyboard if the remote does not respond after the hardware checks. The [infrared guide](infrared.md#learn-another-apple-remote-id) links to the one-time administrator procedure. Do not change live wiring or reset channels to fix an IR problem.
 
 ## Using the browser interface
 

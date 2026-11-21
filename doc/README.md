@@ -10,11 +10,12 @@ in the receiver's browser interface, without internet access.
 | Guide | Purpose |
 |---|---|
 | [User manual](user-manual.md) · [Printable HTML](user-manual.html) | Complete illustrated setup, everyday operation, settings, backups and basic troubleshooting |
-| [Installation](installation.md) | Hardware requirements and image-writing precautions |
+| [Installation](installation.md) | Image-writing precautions and connections |
+| [Hardware and compatibility](compatibility.md) | Hardware checklist, supported sources/formats, control and qualification limits |
 | [First boot](buildroot-first-boot-setup.md) | Short setup checklist linking to the manual's detailed steps |
 | [Usage](usage.md) | Reference for controls, programme information, channels and browser viewing |
-| [Device settings](device-settings.md) | Detailed setting restrictions, backups and advanced password recovery |
-| [Infrared hardware](infrared.md) | Safe GPIO23 wiring, Apple Remote checks and ID learning |
+| [Device settings](device-settings.md) | Detailed setting restrictions, backups and links to advanced recovery |
+| [Infrared hardware](infrared.md) | Safe GPIO23 wiring and Apple Remote checks; advanced learning referral |
 | [USB time shifting](timeshift.md) | Pause/seek controls, retention limits and safe removal |
 | [Enigma2 source](enigma2.md) | Compatible receivers, bouquet imports and separate source lineups |
 | [YouTube TV code](youtube.md) | Phone pairing, supported videos and privacy |
@@ -33,6 +34,8 @@ safety boundaries. Routine operation belongs in the user guides above.
 | [Buildroot image](../buildroot/README.md) | Build inputs, artifacts, provisioning and image recovery |
 | [Services and persistent data](buildroot-services-persistence.md) | Supervision, storage layout, import and persistence |
 | [Operations](operations.md) | Administration, in-place updates, backups and rollback |
+| [Access recovery](access-recovery.md) | Forgotten browser-password reset and root-access recovery |
+| [Remote ID learning](infrared-administration.md) | SSH-based Apple Remote mapping, validation and persistence |
 | [Troubleshooting](troubleshooting.md) | Advanced diagnosis beyond the manual's browser-based checks |
 | [Automatic recovery](recovery.md) | Recovery policies, guardians, watchdog and safe tests |
 | [HDMI startup](hdmi-startup-screen.md) · [Boot process](boot-process.md) | Startup, readiness, handoff and diagnostics |

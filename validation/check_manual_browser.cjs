@@ -61,7 +61,8 @@ async function main() {
       else if(url.protocol==='http:') {
         const target=new URL(link,url);
         if(target.origin!==url.origin) {
-          assert.ok(['https://www.raspberrypi.com/software/','https://argon40.com/'].includes(target.href),'Unreviewed external reference');
+          assert.ok(['https://www.raspberrypi.com/software/','https://argon40.com/',
+            'https://github.com/thk4711/TVClient/releases/tag/v0.1.1'].includes(target.href),'Unreviewed external reference');
           continue; // Optional reference links are not assets and need not be fetched to read offline.
         }
         const response=await fetch(target,{headers:authorization?{Authorization:authorization}:{}});

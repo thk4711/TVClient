@@ -7,20 +7,15 @@
 
 ## Requirements
 
-- Raspberry Pi 4, suitable power supply and a microSD card large enough for the image.
-- HDMI TV or AV receiver. The normal output is 1080p50; sound is stereo or surround
-  according to the programme and connected device's supported PCM audio.
-- A home network and either an external SAT-IP tuner connected to your satellite
-  signal, or a compatible [Enigma2 receiver](enigma2.md) with existing channels.
-  The Pi is a network client; it has no coaxial satellite tuner.
-- A USB keyboard or supported GPIO infrared receiver and remote. Both work
-  together; Wi-Fi-only first boot needs a USB keyboard. See [infrared hardware](infrared.md).
-- A phone, tablet or computer with a browser on the same non-guest home network.
-- Optional dedicated USB storage for [time shifting](timeshift.md).
+Use the [hardware checklist](compatibility.md#hardware-checklist) before buying
+parts or flashing a card. It covers Pi 4, power, cooling, HDMI, controls, network
+and optional USB storage, and distinguishes tested examples from recommendations.
+The card must fit the full extracted image, not its compressed ZIP.
 
-SAT-IP first setup targets Astra 19.2°E. Free-to-air H.264 HD and MPEG-2 SD TV
-with supported German main audio is supported; UHD, encrypted TV and recording
-are not. See the [appliance overview](../README.md#supported-tv-and-viewing-modes).
+The Pi needs an external SAT-IP tuner or compatible Enigma2 receiver; it has no
+coaxial satellite tuner. Television is free-to-air HD/SD with German main audio.
+See [supported sources, formats and viewing modes](compatibility.md#television-sources-and-formats)
+for the complete restrictions, including stereo or surround HDMI sound.
 
 ## Obtain and write the image
 

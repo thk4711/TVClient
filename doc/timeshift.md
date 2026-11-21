@@ -7,6 +7,10 @@
 
 ## Prepare storage in the browser
 
+See [hardware and optional-feature compatibility](compatibility.md) for storage
+recommendations and viewing-mode restrictions. The retention and removal rules
+below are the detailed reference for temporary history.
+
 Prefer a dedicated USB 3 SSD. Use [Settings → Time shift and USB storage](device-settings.md#time-shift-and-usb-storage)
 to select an existing compatible ext4 drive or format a disposable drive, then set
 its storage limit. **Formatting erases the entire selected disk.** Rebooting or

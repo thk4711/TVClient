@@ -30,10 +30,9 @@ The QR is generated locally; no external QR service receives the code.
 
 ## Limits and privacy
 
-This is an unofficial integration, not a certified Chromecast/AirPlay receiver.
-YouTube can change or disable it. Only compatible public H.264/AAC videos up to
-720p are supported. Some public videos cannot resolve; private, age-restricted
-or members-only videos and automatic recommendations are unsupported.
+Check the [supported YouTube scope](compatibility.md#optional-features) for
+video formats and unsupported content. This unofficial integration depends on
+YouTube; upstream changes can prevent playback even for previously working videos.
 
 Keep pairing codes private. Linked phones can control the receiver through
 YouTube even outside your home network. **Disable** retains that pairing;

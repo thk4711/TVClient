@@ -104,6 +104,7 @@ BUILD_GUIDES = """
     hdmi-startup-screen installation operations provisioning recovery
     reference-setup releasing image-release-plan security timeshift troubleshooting tvheadend usage validation youtube
     first-boot-validation timeshift-validation user-manual infrared
+    compatibility infrared-administration access-recovery
 """.split()
 BUILD_FILES = frozenset({
     "README.md", "LICENSE", "pyproject.toml", "buildroot/README.md",

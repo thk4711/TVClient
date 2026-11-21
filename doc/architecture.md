@@ -68,15 +68,15 @@ positions move to retained content, preserving pause. Intentional pause/seek is
 separate from management leases and guarded in stall detection.
 See [storage, controls and limitations](timeshift.md).
 
-The default [stage-two relay optimization](channel-switching.md#persistent-relay) reuses
+The default [persistent relay](channel-switching.md#persistent-relay) reuses
 a preloaded Python fork supervisor, with a separate capture process per channel.
 It confirms upstream HTTP release before allowing a new generation, while
 FFmpeg/file cleanup can finish outside the switching path. Old/new stream
-sockets, tokens, queues and storage remain isolated. Stage two does not itself
+sockets, tokens, queues and storage remain isolated. Relay reuse does not itself
 preserve SAT-IP sessions. No runtime flag is needed after restart/reboot. An explicit private
 `persistent_relay: false` override retains the legacy path for diagnostics.
 
-The default [stage-three native patch](channel-switching.md#same-transponder-mux-grace)
+The default [Tvheadend mux-retention patch](channel-switching.md#same-transponder-mux-grace)
 keeps an unsubscribed Tvheadend mux alive for a bounded handover window. A new
 same-mux channel reuses reception without another playback connection; other-mux
 tuning and forced stops bypass the window. With no replacement, the tuner

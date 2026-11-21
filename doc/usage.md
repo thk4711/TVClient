@@ -2,7 +2,7 @@
 
 **Audience: users.**
 
-[Documentation index](README.md) · [Troubleshooting](troubleshooting.md)
+[Documentation index](README.md) · [Basic troubleshooting](user-manual.md#troubleshooting) · [Compatibility](compatibility.md)
 
 For task-by-task illustrated instructions, see the [User manual](user-manual.md).
 Choose **User manual** in the browser interface to read or print the local HTML

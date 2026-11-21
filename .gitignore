@@ -6,8 +6,10 @@ credentials.json
 
 # Private migration evidence and future build-host settings.
 .baseline-private/
-# Historical validation evidence: references private test-device paths; not current guidance.
-validation/records/
+# Historical validation evidence is private by default. Only reviewed public
+# summaries are eligible for versioning; none are image inputs or current guides.
+validation/records/*
+!validation/records/timeshift-seeking-2026-11-20.md
 # Private deployment tooling and provisioning helpers.
 deploy/
 scripts/build-image.ini

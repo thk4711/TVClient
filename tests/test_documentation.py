@@ -22,6 +22,7 @@ class DocumentationTests(unittest.TestCase):
         users = {
             "user-manual", "installation", "buildroot-first-boot-setup",
             "usage", "device-settings", "infrared", "timeshift", "enigma2", "youtube",
+            "compatibility",
         }
         index = (ROOT / "doc/README.md").read_text()
         user_index, developer_index = index.split("## Developing and administering", 1)
@@ -39,6 +40,45 @@ class DocumentationTests(unittest.TestCase):
             text = (ROOT / f"doc/{name}.md").read_text()
             for internal in ("/run/satip", "/data/store", "SCM_RIGHTS", "compileall"):
                 self.assertNotIn(internal, text)
+
+    def test_user_procedures_refer_to_advanced_recovery_without_shell_commands(self):
+        for name in ("infrared", "device-settings", "compatibility"):
+            with self.subTest(guide=name):
+                text = (ROOT / f"doc/{name}.md").read_text()
+                self.assertNotIn("~~~sh", text)
+                self.assertNotIn("ssh root@", text)
+                self.assertNotIn("PYTHONPATH=", text)
+        infrared = (ROOT / "doc/infrared.md").read_text()
+        self.assertIn("infrared-administration.md#learn-another-apple-remote-id", infrared)
+        self.assertIn("no\nbrowser-guided ID learning", infrared)
+        settings = (ROOT / "doc/device-settings.md").read_text()
+        self.assertIn("access-recovery.md#recover-a-forgotten-web-password", settings)
+        self.assertIn("getpass.getpass", (ROOT / "doc/access-recovery.md").read_text())
+
+    def test_compatibility_is_linked_and_distinguishes_recommendations(self):
+        for name in ("README.md", "doc/installation.md", "doc/user-manual.md",
+                     "doc/usage.md", "doc/timeshift.md", "doc/enigma2.md", "doc/youtube.md"):
+            with self.subTest(guide=name):
+                self.assertIn("compatibility.md", (ROOT / name).read_text())
+        text = (ROOT / "doc/compatibility.md").read_text()
+        for detail in ("5.1 V / 3 A", "extracted image size", "not a measured hardware minimum",
+                       "multichannel PCM", "German main audio", "4 GB RAM",
+                       "WPA3-only", "outside the LAN", "no SD-card fallback"):
+            self.assertIn(detail, text)
+
+    def test_current_guides_do_not_embed_development_stage_or_session_history(self):
+        for name in ("architecture", "tvheadend"):
+            self.assertNotRegex((ROOT / f"doc/{name}.md").read_text(),
+                                r"(?i)stage[- ](?:two|three)")
+        text = (ROOT / "doc/timeshift-validation.md").read_text()
+        for history in ("20 November 2026", "originally reported", "44.6 minutes",
+                        "earlier short-session burst medians", "The updated player"):
+            self.assertNotIn(history, text)
+        record = ROOT / "validation/records/timeshift-seeking-2026-11-20.md"
+        self.assertTrue(record.is_file())
+        ignored = subprocess.run(["git", "check-ignore", "--no-index", str(record)],
+                                 cwd=ROOT, capture_output=True)
+        self.assertEqual(ignored.returncode, 1, "Reviewed summary must be eligible for versioning")
 
     def test_image_release_documents_the_four_asset_layout(self):
         release = (ROOT / "doc/releasing.md").read_text()

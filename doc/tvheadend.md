@@ -168,7 +168,7 @@ requires no separate provisioning or maintenance script.
 ## Same-transponder handover
 
 The pinned backend includes a default-enabled native `idle_grace` SAT-IP frontend property
-for [stage-three session preservation](channel-switching.md#same-transponder-mux-grace).
+for [same-transponder session preservation](channel-switching.md#same-transponder-mux-grace).
 It keeps an unsubscribed mux receiving for up to a bounded 0–2000 ms window,
 allowing another service on that mux to reuse reception. No dummy subscription
 or second playback connection is created. The source/image and installed-binary

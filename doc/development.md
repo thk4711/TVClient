@@ -387,6 +387,30 @@ and OSD layout. See [validation and limits](validation.md).
 
 ## Documentation maintenance
 
+Use [Hardware and compatibility](compatibility.md) as the canonical supported-
+capability and hardware reference. Summaries may repeat essential safety warnings,
+but link to the reference for full restrictions. Do not label recommended hardware
+as qualified without image-specific evidence. Keep browser-first owner procedures
+in user guides; SSH remote learning belongs in `infrared-administration.md` and
+credential recovery in `access-recovery.md`. Maintain stable existing anchors
+when moving a procedure by leaving a short referral at the old location.
+
+For a live documentation update, record the changed file list and hashes locally,
+back up only the matching installed files to a private directory, and install
+files with 0644 permissions (directories 0755). Check both guide routes and manual
+assets over port 8080. If a guide is added, update the build/serving inventories
+and restart only the web service after installing the matching route module.
+Compare player process identity before/after; do not use the full application
+deployer for a content/route-only update. Keep rollback files out of served paths.
+
+Historical evidence is ignored by default under `validation/records/`. Only
+explicitly reviewed public summaries should have an exact-file exception in
+`.gitignore`; never unignore the private evidence directory broadly. The reviewed
+`timeshift-seeking-2026-11-20.md` summary preserves earlier observations, not
+release acceptance. New qualification reports must identify the source commit
+and exact image digest, test hardware, procedure, outcome and remaining limits.
+Keep records outside `doc/` and the installed/served build inventory.
+
 The image installs the README, current guides, and licence notices under
 `/usr/share/doc/satip`; the image staging and metadata include these public files.
 Documentation-only updates can be copied there on a running appliance without
